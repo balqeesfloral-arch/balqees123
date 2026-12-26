@@ -214,10 +214,13 @@ test('authenticated contract storage, retry, conflict handling and legacy rows',
       id,
       version: 1,
       contract_request_id: '60000000-0000-4000-8000-000000000002',
-      contract_details: { ...base, representative: 'الممثل' },
+      contract_details: { ...base, representative: 'الممثل', treeWarranty: false },
     };
     assert.equal((await save(change)).record.version, 2);
     assert.equal((await save(change)).reconciled, true);
+    const savedContract = readContract((await getContractData(id)).record);
+    assert.equal(savedContract.treeWarranty, false);
+    assert.equal(savedContract.official.length, 11);
     await assert.rejects(save({ ...change, contract_request_id: '70000000-0000-4000-8000-000000000003' }), {
       code: 'CONTRACT_CONFLICT',
     });
@@ -282,4 +285,39 @@ test('unsaved changes cannot yield a final print and do not alter the persisted 
   assert.match(contractDocument(record), /الداخلية \(60\)/);
   assert.doesNotMatch(contractDocument(record), /مسودة/);
   assert.throws(() => contractDocument(null, { changes: { ...base, client_id: '' } }));
+});
+
+test('omitting tree warranty removes automatic replacement and renumbers articles, including in print', () => {
+  const d = normalizeContract({ ...base, treeWarranty: false, extra: [{ body: 'مراجعة المواعيد' }] });
+  assert.equal(d.official.length, 11);
+  assert.match(d.official[4].title, /المادة الخامسة: التزامات الطرف الأول/);
+  assert.match(d.official.at(-1).title, /المادة الحادية عشرة: أحكام عامة/);
+  assert.match(d.official[6].body, /استبدال الأشجار والنباتات التالفة.*عرض سعر مستقل وموافقة كتابية/);
+  assert.match(d.official[7].body, /الأضرار المباشرة/);
+  const row = { status: d.status, contract_no: 'T-1', contract_details_json: JSON.stringify(d) };
+  const saved = readContract(row);
+  for (const page of [contractDocument(row), contractDocument(row, { changes: saved })]) {
+    assert.doesNotMatch(page, /ضمان|يضمن|تبديل ما يلزم|استبدال التالف المشمول/);
+    assert.match(page, /مراجعة المواعيد/);
+    assert.match(page, /استبدال الأشجار والنباتات التالفة/);
+  }
+  assert.deepEqual(normalizeContract({ ...saved, treeWarranty: true }).official, normalizeContract(base).official);
+  assert.throws(() => normalizeContract({ ...base, treeWarranty: 'false' }));
+  assert.throws(() =>
+    readContract({ ...row, contract_details_json: JSON.stringify({ ...d, treeWarranty: true }) }),
+  );
+});
+test('pre-option contracts retain their original warranty and flowers never use the maintenance setting', () => {
+  const legacy = { ...base };
+  delete legacy.treeWarranty;
+  const saved = normalizeContract(legacy);
+  const row = { status: saved.status, contract_no: 'T-2', contract_details_json: JSON.stringify(saved) };
+  assert.equal(readContract(row).official.length, 12);
+  assert.match(contractDocument(row), /ضمان الأشجار والنباتات/);
+  assert.deepEqual(saved.official, normalizeContract(base).official);
+  const flowers = { ...base, kind: 'flowers', vases: 3, scope: 'ورد طبيعي' };
+  const document = normalizeContract({ ...flowers, treeWarranty: false });
+  assert.deepEqual(document, normalizeContract(flowers));
+  assert.equal(document.official.length, 12);
+  assert.match(document.official[4].title, /جودة الزهور والاستبدال/);
 });

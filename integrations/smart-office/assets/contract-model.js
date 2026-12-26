@@ -1,4 +1,4 @@
-import { articles, days, periods, quantities, serviceRows, titles } from './contract-terms.js';
+import { articleCount, articles, days, periods, quantities, serviceRows, titles } from './contract-terms.js';
 
 export const statuses = ['مسودة', 'لم يبدأ', 'ساري', 'معلق', 'منتهي', 'ملغي'];
 export class ContractError extends Error {
@@ -42,6 +42,7 @@ export function newContract(company) {
   const start = new Date(Date.now() + 10800000).toISOString().slice(0, 10);
   return {
     kind: 'maintenance',
+    treeWarranty: true,
     company,
     client_id: '',
     project_id: '',
@@ -85,7 +86,11 @@ export function readContract(record, company) {
     d = JSON.parse(record.contract_details_json);
   } catch {}
   check(
-    d?.schema === 1 && d.official?.length === 12 && Array.isArray(d.extra),
+    d?.schema === 1 &&
+      (d.treeWarranty === undefined || typeof d.treeWarranty === 'boolean') &&
+      Array.isArray(d.official) &&
+      d.official.length === articleCount(d) &&
+      Array.isArray(d.extra),
     'تعذر قراءة نص العقد المحفوظ. لم يُعدّل السجل.',
   );
   return d;
@@ -126,6 +131,10 @@ export function normalizeContract(input) {
     company: party(input.company),
     client: party(input.client),
   };
+  if (!flowers && input.treeWarranty !== undefined) {
+    check(typeof input.treeWarranty === 'boolean', 'راجع اختيار ضمان الأشجار والنباتات.');
+    d.treeWarranty = input.treeWarranty;
+  }
   for (const k of ['client_id', 'project_id', 'representative', 'role', 'signer', 'signerRole', 'responsible'])
     d[k] = text(input[k]);
   check(d.company.name && d.company.cr && d.client_id && d.client.name, 'اختر العميل وتحقق من بيانات الطرفين.');

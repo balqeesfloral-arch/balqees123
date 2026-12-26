@@ -1,5 +1,15 @@
 import { showContractPrint } from './contract-print.js';
-import { articles, days, periods, quantities, scheduleText, serviceRows, titles } from './contract-terms.js';
+import {
+  articleCount,
+  articles,
+  days,
+  hasTreeWarranty,
+  periods,
+  quantities,
+  scheduleText,
+  serviceRows,
+  titles,
+} from './contract-terms.js';
 import { digits, endDate, normalizeContract, readContract, statuses, total } from './contract-model.js';
 import { normalizeSearch, buildCsv } from './office-tools.js';
 
@@ -103,6 +113,21 @@ function party(p) {
     .map((v) => `<bdi>${html(v)}</bdi>`)
     .join('')}</div>`;
 }
+function warrantyOptions() {
+  if (isFlower()) return '';
+  const included = hasTreeWarranty(doc);
+  return `<fieldset class="bc-wide bc-days bc-warranty">
+    <legend>ضمان الأشجار والنباتات التالفة</legend>
+    <label><input type="radio" name="treeWarranty" value="yes" ${included ? 'checked' : ''}><span>مع الضمان</span></label>
+    <label><input type="radio" name="treeWarranty" value="no" ${!included ? 'checked' : ''}><span>بدون ضمان</span></label>
+    <p class="bc-help" aria-live="polite">${warrantyHint()}</p>
+  </fieldset>`;
+}
+function warrantyHint() {
+  return hasTreeWarranty(doc)
+    ? 'يشمل الاستبدال دون تكلفة إذا ثبت أن التلف ناتج عن تقصير بلقيس، وفق شروط الضمان.'
+    : 'يُحذف بند الضمان، ويحتاج استبدال التالف إلى عرض سعر مستقل وموافقة كتابية من العميل.';
+}
 function first() {
   const projects = context.projects.filter((p) => String(p.client_id) === doc.client_id);
   const client = doc.client;
@@ -174,6 +199,7 @@ function first() {
             num('الأحواض', 'beds', '0') +
             num('الحدائق', 'gardens', '0') +
             num('مساحة الحدائق (م²)', 'area', 'اختياري')) +
+          warrantyOptions() +
           field(isFlower() ? 'مواصفات الورد والفازات وملكيتها' : 'تفاصيل نطاق الخدمة', 'scope', 'textarea', {
             full: true,
             max: 2400,
@@ -281,7 +307,9 @@ function third() {
       button('expand', 'فتح جميع المواد', 'bc-link') + clauseList(currentTerms()),
       isFlower()
         ? 'صياغة مقترحة لتوريد الورد مع الأحكام المشتركة من عقد الصيانة. راجعها قبل الاعتماد.'
-        : 'المواد الاثنتا عشرة من نموذج الصيانة. تتحدّث بيانات الخدمة والمدة والسداد تلقائيًا حسب مدخلاتك.',
+        : hasTreeWarranty(doc)
+          ? 'يشمل العقد مادة ضمان الأشجار والنباتات. يمكنك تغيير الاختيار في نطاق الصيانة.'
+          : 'العقد بدون بند ضمان الأشجار والنباتات. راجع أي بنود إضافية كتبتها بخصوص الاستبدال.',
     )
   );
 }
@@ -349,7 +377,8 @@ function updateSummary() {
         .join(' · ') || 'لم يُحدّد بعد',
     ],
     [isFlower() ? 'التوريد' : 'الزيارات', scheduleText(doc)],
-    ['المواد', '12 مادة' + (doc.extra.length ? ' و' + doc.extra.length + ' إضافية' : '')],
+    ...(isFlower() ? [] : [['ضمان التالف', hasTreeWarranty(doc) ? 'مشمول وفق الشروط' : 'غير مشمول']]),
+    ['المواد', articleCount(doc) + ' مادة' + (doc.extra.length ? ' و' + doc.extra.length + ' إضافية' : '')],
   ];
   $('.bc-summary').innerHTML =
     `${logo()}<h3>${titles[doc.kind]}</h3><dl>${details.map(([k, v]) => `<div><dt>${k}</dt><dd>${html(v)}</dd></div>`).join('')}</dl>
@@ -376,7 +405,10 @@ dialog.addEventListener('input', (e) => {
   dirty = true;
   message();
   const [group, sub, attr] = key.split('.');
-  if (group === 'client') doc.client[sub] = field.value;
+  if (key === 'treeWarranty') {
+    doc.treeWarranty = field.value === 'yes';
+    $('.bc-warranty .bc-help').textContent = warrantyHint();
+  } else if (group === 'client') doc.client[sub] = field.value;
   else if (group === 'extra') doc.extra[sub][attr] = field.value;
   else if (key === 'day')
     doc.days = days.filter((day) => dialog.querySelector('input[value="' + day + '"]').checked);
@@ -510,6 +542,7 @@ dialog.addEventListener('click', (e) => {
       return;
     Object.assign(doc, {
       kind: key,
+      treeWarranty: true,
       scope: '',
       indoor: '',
       outdoor: '',
