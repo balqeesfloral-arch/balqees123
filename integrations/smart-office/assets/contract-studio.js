@@ -1,3 +1,4 @@
+import { showContractPrint } from './contract-print.js';
 import { articles, days, periods, quantities, scheduleText, serviceRows, titles } from './contract-terms.js';
 import { digits, endDate, normalizeContract, readContract, statuses, total } from './contract-model.js';
 import { normalizeSearch, buildCsv } from './office-tools.js';
@@ -363,6 +364,7 @@ function render(scroll = true) {
     <div class="bc-scroll"><div class="bc-content"><main>${[first, second, third, fourth][step]()}</main><aside class="bc-summary"></aside></div></div>
     <div class="bc-notice" role="alert" hidden></div>
     <div class="bc-foot">${step ? button('back', 'السابق') : ''}${step < 3 ? button('next', step === 2 ? 'مراجعة العقد' : 'التالي', 'bc-primary') : ''}
+      ${step === 3 ? button('print', 'معاينة وطباعة', 'bc-soft') : ''}
       ${button('save', doc.status === 'مسودة' ? 'حفظ المسودة' : 'حفظ العقد', step === 3 ? 'bc-primary' : 'bc-soft', 'cloud')}</div></div>`;
   updateSummary();
   if (!scroll) $('.bc-scroll').scrollTop = pos;
@@ -462,6 +464,19 @@ window.addEventListener('beforeunload', (e) => {
 document.addEventListener(
   'keydown',
   (e) => {
+    if (
+      dialog.open &&
+      (e.ctrlKey || e.metaKey) &&
+      e.key.toLowerCase() === 'p' &&
+      !document.querySelector('.bc-print[open]')
+    ) {
+      e.preventDefault();
+      if (!busy && !uncertain) {
+        if (step !== 3) go(3);
+        if (step === 3) $('[data-do=print]').click();
+      }
+      return;
+    }
     if (dialog.open && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -476,6 +491,15 @@ dialog.addEventListener('click', (e) => {
   if (key === 'close') return close();
   if (key === 'save') return save();
   if (uncertain) return;
+  if (key === 'print') {
+    try {
+      if (!dirty && record) return window.printRecord('contracts', record);
+      showContractPrint(record, doc);
+    } catch (err) {
+      message(err.message, true);
+    }
+    return;
+  }
   if (key.startsWith('step-')) return go(+key.slice(5));
   if (key === 'next' || key === 'back') return go(step + (key === 'next' ? 1 : -1));
   if (Object.hasOwn(titles, key) && doc.kind !== key) {
@@ -696,7 +720,7 @@ function draw(data) {
         <div><small>${html(r.contract_no)} · ${html(r.status)}</small><h3>${html(r.client_name || 'عميل')}</h3>
         <p>${html(title)}${r.project_name ? ' · ' + html(r.project_name) : ''}</p></div>
         <div><small>مدة العقد</small><bdi>${html(r.start_date)} — ${html(r.end_date)}</bdi><strong>${money(r.value)}</strong></div>
-        <div class="bc-actions">${button('review', d ? 'مراجعة' : 'طباعة الملخص')}${button('edit', 'تعديل', 'bc-soft')}
+        <div class="bc-actions">${button('review', d ? 'مراجعة' : 'طباعة الملخص')}${d ? button('print', 'معاينة وطباعة', 'bc-soft') : ''}${button('edit', 'تعديل', 'bc-soft')}
         ${r.file_id ? `<a class="bc-button" href="https://drive.google.com/file/d/${encodeURIComponent(r.file_id)}/view" target="_blank" rel="noreferrer">المرفق</a>` : ''}
         ${button('delete', 'حذف', 'bc-link')}</div></article>`;
       })
@@ -712,6 +736,7 @@ function draw(data) {
     if (key === 'create') return openEditor();
     if (key === 'upload') return prior.open('contracts', {});
     if (key === 'edit') return window.editRecord('contracts', row);
+    if (key === 'print') return window.printRecord('contracts', row);
     if (key === 'review') return row.contract_details_json ? openEditor(row, true) : prior.print('contracts', row);
     if (key === 'delete') return window.removeRecord('contracts', row.id, row.version);
     if (key === 'verify') {
@@ -757,4 +782,17 @@ window.filterCurrent = (query) => {
   if (!search) return prior.filter(query);
   search.value = query;
   search.dispatchEvent(new Event('input', { bubbles: true }));
+};
+
+window.printRecord = async (entity, row) => {
+  if (entity !== 'contracts' || !row?.contract_details_json) return prior.print(entity, row);
+  try {
+    const { record: latest } = await window.gs('getContractData', row.id);
+    if (!latest || String(row.version) !== String(latest.version))
+      throw Error('تغيّر العقد أو حُذف. حدّث السجل ثم راجع النسخة الأخيرة.');
+    showContractPrint(latest);
+  } catch (e) {
+    if (dialog.open) message(e.message, true);
+    else window.toast(e.message, true);
+  }
 };

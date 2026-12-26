@@ -1,3 +1,4 @@
+import { contractDocument } from '../assets/contract-print.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
@@ -247,4 +248,38 @@ test('authenticated contract storage, retry, conflict handling and legacy rows',
       else process.env[k] = saved[k];
     }
   }
+});
+
+test('printing uses the saved wording, escapes all customer input and omits internal fields', () => {
+  const d = normalizeContract({
+    ...base,
+    notes: 'OFFICE_PRIVATE',
+    responsible: 'STAFF_ONLY',
+    signer: 'Company signer',
+    representative: 'Customer signer',
+    extra: [{ title: 'مادة خاصة', body: '<script>alert(1)</script>' }],
+  });
+  d.official[0].body = 'ARCHIVED CLAUSE';
+  const record = { contract_details_json: JSON.stringify(d), contract_no: 'X-123', status: 'ساري' };
+  const page = contractDocument(record, { logo: 'javascript:bad' });
+  assert.match(page, /ARCHIVED CLAUSE/);
+  assert.match(page, /&lt;script&gt;/);
+  assert.match(page, /Company signer/);
+  assert.match(page, /Customer signer/);
+  assert.doesNotMatch(page, /STAFF_ONLY|OFFICE_PRIVATE|javascript:bad|<script>|مسودة/);
+  assert.equal((page.match(/class="ink"/g) || []).length, 2);
+  assert.equal((page.match(/class="clause"/g) || []).length, 12);
+  assert.match(page, /@page\s*\{\s*size:\s*A4/);
+  assert.throws(() => contractDocument({ ...record, status: 'ملغي' }));
+  assert.throws(() => contractDocument({ ...record, contract_details_json: '' }));
+});
+test('unsaved changes cannot yield a final print and do not alter the persisted contract', () => {
+  const d = normalizeContract(base);
+  const record = { contract_details_json: JSON.stringify(d), contract_no: 'X-123', status: 'ساري' };
+  const preview = contractDocument(record, { changes: { ...d, indoor: 122, amount: '' } });
+  assert.match(preview, /مسودة/);
+  assert.match(preview, /الداخلية \(122\)/);
+  assert.match(contractDocument(record), /الداخلية \(60\)/);
+  assert.doesNotMatch(contractDocument(record), /مسودة/);
+  assert.throws(() => contractDocument(null, { changes: { ...base, client_id: '' } }));
 });
