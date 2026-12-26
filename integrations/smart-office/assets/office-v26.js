@@ -309,3 +309,49 @@ function setDensity(){
 }
 density.addEventListener('click',()=>{compact=!compact;setDensity();try{localStorage.setItem('balqees-office-density',compact?'compact':'comfortable');}catch{}});
 side.querySelector('.sidefoot').append(density);setDensity();addWorkspace();
+
+
+// Executive navigation: preserve the original navigation handlers and data sources.
+const executiveToggle=create('button','executive-collapse');
+executiveToggle.type='button';
+let executiveCollapsed=false;
+try{executiveCollapsed=localStorage.getItem('balqees-executive-sidebar')==='collapsed';}catch{}
+function executiveSync(){
+  const collapsed=executiveCollapsed&&!mobile.matches;
+  document.body.classList.toggle('executive-collapsed',collapsed);
+  executiveToggle.setAttribute('aria-expanded',String(!collapsed));
+  executiveToggle.setAttribute('aria-label',collapsed?'توسيع القائمة الجانبية':'طي القائمة الجانبية');
+  executiveToggle.textContent=collapsed?'‹':'›';
+}
+executiveToggle.addEventListener('click',()=>{
+  executiveCollapsed=!executiveCollapsed;
+  try{localStorage.setItem('balqees-executive-sidebar',executiveCollapsed?'collapsed':'expanded');}catch{}
+  executiveSync();
+});
+side.querySelector('.brand').append(executiveToggle);
+mobile.addEventListener('change',executiveSync);executiveSync();
+const executiveNav=$('#nav'),executiveDock=$('.mobile-dock');
+executiveNav.setAttribute('aria-label','أقسام مكتب بلقيس');
+executiveDock.setAttribute('aria-label','التنقل السريع');
+function executiveNavState(){
+  for(const button of [...executiveNav.querySelectorAll('button[data-nav]'),...executiveDock.querySelectorAll('button[data-nav]')]){
+    const name=button.querySelector('.nav-label')?.textContent||button.textContent.trim();
+    if(name){button.title=name;button.setAttribute('aria-label',name);}
+    if(button.classList.contains('active'))button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+}
+const executiveObserver=new MutationObserver(executiveNavState);
+for(const node of [executiveNav,executiveDock])executiveObserver.observe(node,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+executiveNavState();
+function executiveDashboard(){
+  if(window.APP?.current!=='dashboard')return;
+  const hero=page.querySelector('.hero-copy');if(!hero||hero.querySelector('.executive-date'))return;
+  const date=create('time','executive-date');
+  const now=new Date();
+  date.dateTime=now.toISOString();
+  date.textContent=new Intl.DateTimeFormat('ar-SA-u-ca-gregory',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Riyadh'}).format(now);
+  hero.prepend(date);
+}
+new MutationObserver(executiveDashboard).observe(page,{childList:true});
+executiveDashboard();
