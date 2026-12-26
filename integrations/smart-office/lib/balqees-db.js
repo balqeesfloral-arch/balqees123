@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { searchOfficeRows, prepareSearch } from './office-search.js';
 import { normalizeQuotation, QuoteError, decimal } from '../assets/quotation-model.js';
+import { normalizeContract, ContractError } from '../assets/contract-model.js';
 import { normalizeLetter, LetterError } from '../assets/letter-model.js';
 import { PortalError, strictClientRows, verifyTransfer, possibleDuplicateTransfer, validateAttachment } from './portal-domain.js';
 import {
@@ -243,7 +244,7 @@ function dashboardFromData(data) {
   const outstanding=r2.reduce((s,x)=>s+n(x.balance),0), overdue=r2.filter(x=>x.status==='متأخر').reduce((s,x)=>s+n(x.balance),0);
   const topOverdue=r2.filter(x=>x.status==='متأخر').sort((a,b)=>n(b.balance)-n(a.balance)).slice(0,5);
   const t=today(), plus30=dateAdd(t,30);
-  const upcomingContractsAll=contracts.filter(x=>x.end_date&&x.end_date>=t&&x.end_date<=plus30&&String(x.status||'ساري')!=='ملغي').sort((a,b)=>String(a.end_date).localeCompare(String(b.end_date)));
+  const upcomingContractsAll=contracts.filter(x=>x.status!=='مسودة'&&x.end_date&&x.end_date>=t&&x.end_date<=plus30&&String(x.status||'ساري')!=='ملغي').sort((a,b)=>String(a.end_date).localeCompare(String(b.end_date)));
   const followQuotesAll=quotes.filter(x=>x.followup_date&&x.followup_date<=t&&['أرسل','قيد المتابعة'].includes(String(x.status||''))).sort((a,b)=>String(a.followup_date).localeCompare(String(b.followup_date)));
   const cashflow=[], year=t.slice(0,4);
   for(let m=1;m<=12;m++){
@@ -388,6 +389,10 @@ export async function searchRecords(options={}) {
 }
 
 export async function saveRecord(userEmail, entity, payload={}) {
+  if(entity==='contracts'){
+    if(Object.hasOwn(payload,'contract_details_json'))throw new ContractError('استخدم محرر العقود لحفظ البنود.');
+    if(Object.hasOwn(payload,'contract_details'))return saveContract(userEmail,payload);
+  }
   if(entity==='letters'&&Object.hasOwn(payload,'letter_details'))return saveComposedLetter(userEmail,payload);
   const cfg=entityCfg(entity);
   const sheetNames=[cfg.sheet,'الإعدادات','التسلسلات','العملاء','الموردون','المشاريع'];
@@ -438,6 +443,7 @@ export async function saveRecord(userEmail, entity, payload={}) {
     if(entity==='quotes'&&existing.deleted_at)throw new QuoteError('العرض محذوف ولا يمكن تعديله.','QUOTE_CONFLICT');
     if(detailed&&(payload.version===undefined||Number(payload.version)!==Number(existing.version||0)))throw new QuoteError('تغيّر العرض من نافذة أخرى. حمّل أحدث نسخة قبل الحفظ.','QUOTE_CONFLICT');
     if(entity==='quotes'&&existing.quote_details_json&&!detailed)throw new QuoteError('هذا عرض تفصيلي. حدّث صفحة المكتب واستخدم محرر عروض الأسعار الجديد.','QUOTE_CONFLICT');
+    if(entity==='contracts'&&(existing.deleted_at||existing.contract_details_json))throw new ContractError('افتح أحدث نسخة في محرر العقود.','CONTRACT_CONFLICT');
     if(entity==='letters'&&(existing.deleted_at||existing.letter_details_json))throw new LetterError('حدّث الصفحة واستخدم محرر الخطابات لفتح أحدث نسخة من الخطاب.','LETTER_CONFLICT');
     rowNum=existing.__row;
     const sentVersion=Number(payload.version||0), currentVersion=Number(existing.version||0);
@@ -538,6 +544,71 @@ export async function getQuotationData(id='') {
   if(records.length>1)throw new QuoteError('مرجع العرض مكرر في المكتب.','QUOTE_CONFLICT');
   const record=records[0]?stripMeta(records[0]):null;
   return {record,clients,projects,company:pick(settings,['company_name','company_name_en','city','phone1','phone2','email1','email2','website','vat_no','unified_no','cr_no','address'])};
+}
+
+// The first party comes from the supplied agreement. Client details are never part of the template.
+function contractCompany(settings) {
+  return {name:'مؤسسة بلقيس الورد للزهور',cr:'4031235716',address:'مكة المكرمة – العوالي – شارع إبراهيم الجفالي',
+    phone:'0599076267 | 0583799559',email:'balqessfloral@gmail.com , bestbalkissflowerfort@gmail.com',vat:settings.vat_no||''};
+}
+export async function getContractData(id='') {
+  const all=await batchGetSheets(['العملاء','المشاريع','الإعدادات',...(id?['العقود']:[])]);
+  const matches=id?rowsFromValues(all['العقود']).filter(r=>String(r.id)===String(id)):[];
+  if(matches.length>1)throw new ContractError('مرجع العقد مكرر في السجل.','CONTRACT_CONFLICT');
+  return {
+    record:matches.length?stripMeta(matches[0]):null,
+    company:contractCompany(settingsFromValues(all['الإعدادات'])),
+    clients:rowsFromValues(all['العملاء']).map(r=>({
+      id:String(r.id),client_no:r.client_no,name:r.name,contact:r.contact_name||'',address:[r.city,r.address].filter(Boolean).join(' – '),
+      cr:r.cr_no||r.commercial_register||'',phone:r.phone||'',email:r.email||'',vat:r.vat_no||''
+    })),
+    projects:rowsFromValues(all['المشاريع']).map(r=>({id:String(r.id),name:r.name,client_id:String(r.client_id),project_no:r.project_no}))
+  };
+}
+
+async function saveContract(userEmail,payload) {
+  const conflict=message=>{throw new ContractError(message,'CONTRACT_CONFLICT')};
+  const token=String(payload.contract_request_id||'');
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token))throw new ContractError('مرجع عملية الحفظ غير صالح.');
+  const id=String(payload.id||token),sheet='العقود',column='contract_details_json';
+  const all=await batchGetSheets([sheet,'العملاء','المشاريع','الإعدادات']);
+  let headers=headersFromValues(all[sheet]);
+  if(!['id','version','contract_no','client_id','start_date','end_date','value','status'].every(k=>headers.includes(k)))conflict('جدول العقود غير مكتمل. لم تتغير البيانات.');
+  const rows=rowsFromValues(all[sheet],true),matches=rows.filter(r=>String(r.id)===id);
+  if(matches.length>1||matches[0]?.deleted_at)conflict('مرجع مكرر أو عقد محذوف. حدّث السجل.');
+  const old=matches[0];
+  if(old&&!old[column])conflict('استخدم نموذج السجل السابق لتعديل هذا العقد.');
+  let stored;
+  if(old){try{stored=JSON.parse(old[column]);}catch{conflict('تعذر فتح بيانات العقد.');}}
+  const doc=normalizeContract({...payload.contract_details,company:stored?.company||contractCompany(settingsFromValues(all['الإعدادات']))});
+  doc.request_id=token;
+  if(stored?.request_id===token){
+    if(JSON.stringify(doc)!==JSON.stringify(stored))conflict('استُخدم مرجع الحفظ لبيانات مختلفة.');
+    return {ok:true,reconciled:true,record:stripMeta(old)};
+  }
+  if(payload.id?(!old||Number(payload.version)!==Number(old.version)):old)conflict('تغير العقد من نافذة أخرى. افتح أحدث نسخة.');
+  if(rows.some(r=>r[column]?.includes?.('"request_id":"'+token+'"')))conflict('استُخدم هذا المرجع لعقد آخر.');
+  const client=rowsFromValues(all['العملاء']).find(r=>String(r.id)===doc.client_id);
+  if(!client|| (doc.client.name!==String(client.name).trim() && !(stored?.client_id===doc.client_id&&stored.client.name===doc.client.name)))throw new ContractError('راجع بيانات العميل المختار في المكتب.');
+  const project=rowsFromValues(all['المشاريع']).find(r=>String(r.id)===doc.project_id);
+  if(doc.project_id&&(!project||String(project.client_id)!==doc.client_id))throw new ContractError('المشروع لا يتبع العميل المختار.');
+  const number=old?.contract_no||'BC-'+doc.start_date.slice(0,4)+'-'+token.replaceAll('-','').slice(0,12).toUpperCase();
+  if(rows.some(r=>r.contract_no===number&&String(r.id)!==id))conflict('رقم العقد مستخدم بالفعل.');
+  const record={...old,id,contract_no:number,client_id:doc.client_id,client_name:doc.client.name,
+    project_id:doc.project_id,project_name:project?.name||'',status:doc.status,start_date:doc.start_date,end_date:doc.end_date,
+    value:doc.value,billing_cycle:doc.billing_cycle,renewal_alert_days:doc.renewal_alert_days,responsible:doc.responsible,notes:doc.notes,
+    [column]:JSON.stringify(doc),version:Number(old?.version||0)+1,created_at:old?.created_at||now(),updated_at:now(),deleted_at:''};
+  if(!headers.includes(column)){
+    const fresh=await getSheetValues(sheet);
+    if(JSON.stringify(headersFromValues(fresh))!==JSON.stringify(headers)||fresh.some(row=>row.slice(headers.length).some(Boolean)))conflict('تغيّرت أعمدة العقود. أعد فتح السجل.');
+    headers.push(column);
+    await ensureColumnCapacity(sheet,headers.length);
+    await updateRow(sheet,1,headers);
+  }
+  if(old)await updateRow(sheet,old.__row,rowValues(headers,record));
+  else await appendRow(sheet,rowValues(headers,record));
+  await audit(userEmail,old?'update':'create','contracts',id,number,{contract_no:number,status:record.status,version:record.version});
+  return {ok:true,record:stripMeta(record)};
 }
 
 export async function getLetterData(id='') {
