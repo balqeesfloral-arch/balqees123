@@ -198,6 +198,13 @@ try {
     } else {
       assert.match(text, /الأشجار الداخلية/);
       assert.match(text, /24,000/);
+      if (name === 'without-warranty') {
+        assert.doesNotMatch(text, /ضمان|يضمن|تبديل ما يلزم|استبدال التالف المشمول/);
+        assert.match(text, /المادة الخامسة: التزامات الطرف الأول/);
+        assert.match(text, /استبدال الأشجار والنباتات التالفة/);
+        assert.equal(await frame.locator('.clause:not(.extra)').count(), 11);
+        assert.equal(await frame.locator('.extra').count(), 1);
+      } else assert.match(text, /ضمان الأشجار والنباتات/);
     }
     const overflow = await frame
       .locator('main')
@@ -277,13 +284,33 @@ try {
   await page.locator('.bc-row').filter({ hasText: 'BC-2026' }).getByText('تعديل').click();
   assert.equal(await ctrl('indoor').inputValue(), '60');
   await ctrl('outdoor').fill('28');
+  const warranty = (choice) => modal.locator('input[name="treeWarranty"][value="' + choice + '"]');
+  assert.equal(await warranty('yes').isChecked(), true);
+  await warranty('no').check();
+  await modal.locator('.bc-warranty').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await shot('without-warranty', [1440, 390, 320]);
+  assert.match(await modal.locator('.bc-summary').textContent(), /11 مادة/);
+  await act('step-2');
+  assert.equal(await modal.locator('.bc-article').count(), 11);
   await act('step-3');
+  assert.doesNotMatch(await modal.locator('.bc-paper').innerText(), /ضمان|يضمن|تبديل ما يلزم/);
   await act('save');
   await modal.getByRole('alert').filter({ hasText: 'تم حفظ العقد' }).waitFor();
   assert.equal(JSON.parse(rows[1].contract_details_json).outdoor, 28);
+  assert.equal(JSON.parse(rows[1].contract_details_json).treeWarranty, false);
+  await act('close');
+  await page.locator('.bc-row').filter({ hasText: 'BC-2026' }).locator('[data-do=print]').click();
+  await preview('without-warranty', false);
+  await page.locator('.bc-row').filter({ hasText: 'BC-2026' }).getByText('تعديل').click();
+  assert.equal(await warranty('no').isChecked(), true);
+  await warranty('yes').check();
+  await act('step-3');
+  assert.match(await modal.locator('.bc-paper').innerText(), /ضمان الأشجار والنباتات/);
   await act('close');
   await act('create');
+  assert.equal(await warranty('yes').isChecked(), true);
   await act('flowers');
+  assert.equal(await modal.locator('[name=treeWarranty]').count(), 0);
   await ctrl('client_id').selectOption('c1');
   await ctrl('representative').fill('اسم مؤقت');
   await ctrl('client_id').selectOption('c2');
