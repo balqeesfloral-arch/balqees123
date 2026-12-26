@@ -150,3 +150,32 @@ body.office-drawer-open .mobile-dock{visibility:hidden}
 @media(max-width:360px){#page .kpi>strong{font-size:16px}.mobile-dock button{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.mobile-dock *{transition:none!important}}
 }
+
+@media screen{
+.executive-collapse{flex:none;margin-inline-start:auto;width:28px;height:34px;border:1px solid #ffffff26;border-radius:8px;background:#ffffff09;color:#e8d3a0;font-size:23px;line-height:1}
+.side .brand>div:nth-child(2){min-width:0}
+.side .brand strong{font-size:13px}
+.executive-date{display:block;color:#d5e1d8;font-size:11px;margin-bottom:9px}
+#page .hero-kicker{border:0;background:none;padding:0;font-size:10px}
+#page .hero-kicker span{display:none}
+#page .office-workspace .badge{display:none}
+@media(min-width:1101px){
+body.executive-collapsed .app{grid-template-columns:76px minmax(0,1fr)}
+body.executive-collapsed .side{padding:16px 8px}
+body.executive-collapsed .side .brand{flex-direction:column;padding:0 0 12px}
+body.executive-collapsed .side .brand>div:nth-child(2),body.executive-collapsed .nav-label,body.executive-collapsed .nav-group,body.executive-collapsed .sidefoot{display:none}
+body.executive-collapsed .executive-collapse{margin:0;width:44px}
+body.executive-collapsed .nav button{justify-content:center;padding:7px 0}
+}
+@media(max-width:1100px){.executive-collapse{display:none}}
+@media(min-width:701px) and (max-width:1100px){
+.mobile-dock{display:flex;position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(480px,90vw);z-index:50;background:#fafcf8ed;backdrop-filter:blur(24px);border:1px solid #d6e0d5;border-radius:24px;padding:6px;box-shadow:0 12px 40px #152f2430;justify-content:space-around}
+.mobile-dock button{flex:1;display:grid;place-items:center;gap:4px;background:none;border:0;border-radius:16px;padding:7px;color:#395342;font-size:11px;min-height:55px}
+.mobile-dock button.active{background:#e1ebe2;color:#204b35;font-weight:700}
+.mobile-dock .dock-icon{display:grid;place-items:center;width:30px;height:30px}
+.mobile-dock .add .dock-icon{background:#244e39;color:white;border-radius:50%}
+.page{padding-bottom:105px}
+body.office-drawer-open .mobile-dock{visibility:hidden}
+.toast{bottom:100px}
+}
+}
