@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowUpLeft, ArrowUpRight, ArrowDown, Check, MoveUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import SeasonExperience from '../components/SeasonExperience';
+import HomeClients from '../components/HomeClients';
 import { useSeason, whatsappHref } from '../lib/season-design';
 
 const collections = [
@@ -57,6 +58,7 @@ export default function Home({ lang }) {
       ].map(([image,title],j) => <Link to="/projects" className={`work-preview-item work-item-${j}`} key={image}><img src={image} alt={title[i]} loading="lazy"/><div><span>{title[i]}</span><MoveUpRight size={22}/></div></Link>)}</div>
     </section>
     <section className="care-strip shell">{(ar ? ['ورد ونباتات طبيعية', 'تنسيق يناسب هوية المكان', 'عناية وتجديد مستمر'] : ['Natural flowers & plants', 'Styling that reflects your space', 'Ongoing care & refresh']).map(label => <span key={label}><Check size={17}/>{label}</span>)}</section>
+    <HomeClients lang={lang}/>
     <section className="contact-invitation"><div className="shell contact-invitation-inner"><span className="eyebrow">{ar ? 'الحكاية تبدأ من مساحتك' : 'EVERY STORY BEGINS WITH A SPACE'}</span><h2>{ar ? 'لنصنع شيئًا جميلًا، معًا.' : 'Let’s create something beautiful.'}</h2><a className="btn primary" href={whatsappHref()} target="_blank" rel="noreferrer">{ar ? 'تواصل مع بلقيس' : 'Talk to Balqees'}<Arrow size={19}/></a><span className="invitation-location">{ar ? 'مكة المكرمة، المملكة العربية السعودية' : 'Makkah, Saudi Arabia'}</span></div></section>
   </>;
 }
