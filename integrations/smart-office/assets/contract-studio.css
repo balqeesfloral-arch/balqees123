@@ -764,3 +764,52 @@ dialog.bc-editor {
     display: none;
   }
 }
+.bc-foot {
+  flex-wrap: wrap;
+}
+dialog.bc-print {
+  width: min(1080px, 96vw);
+  height: 96dvh;
+}
+.bc-preview {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  background: white;
+}
+.bc-print-body {
+  background: #e7eae5;
+}
+.bc-print iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  visibility: hidden;
+}
+.bc-print .bc-foot [role='status'] {
+  flex: 1;
+  font-size: 13px;
+}
+.bc-print .bc-foot [data-fit] {
+  display: none;
+}
+@media (max-width: 890px) {
+  .bc-print .bc-foot [data-fit] {
+    display: inline-flex;
+  }
+  dialog.bc-print {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    max-width: 100vw;
+    border-radius: 0;
+  }
+  .bc-print .bc-foot [role='status'] {
+    flex-basis: 100%;
+    font-size: 12px;
+  }
+  .bc-print [data-print] {
+    margin-inline-start: auto;
+  }
+}

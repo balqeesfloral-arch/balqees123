@@ -114,7 +114,7 @@ try {
       const id = p.id || p.contract_request_id;
       let record = rows.find((r) => r.id === id);
       if (!record) {
-        record = { id, version: 0, contract_no: 'BC-2026-EXAMPLE' };
+        record = { id, version: 0, contract_no: 'BC-2026-EXAMPLE-' + (appends + 1) };
         rows.push(record);
         appends++;
       }
@@ -171,6 +171,68 @@ try {
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
   };
+  const preview = async (name, draft, extraBody = '') => {
+    const box = page.locator('dialog.bc-print');
+    const frame = page.frameLocator('.bc-print iframe');
+    await box.waitFor();
+    try {
+      await box.locator('[data-print]:enabled').waitFor();
+    } catch (e) {
+      console.log(await box.innerText());
+      throw e;
+    }
+    const count = await frame.locator('.page').count();
+    const text = await frame.locator('#pages').innerText();
+    assert.equal(text.includes('مسودة'), draft);
+    assert.equal(await frame.locator('.ink').count(), 2);
+    assert.doesNotMatch(text, /PRIVATE-OFFICE/);
+    assert.equal(await frame.locator('.folio').last().innerText(), count + ' / ' + count);
+    assert.equal(await frame.locator('.page').last().locator('.ink').count(), 2);
+    if (extraBody) {
+      const body = (await frame.locator('.extra p').allTextContents()).join('');
+      assert.equal(body, extraBody);
+    }
+    if (name === 'flowers' || name === 'long') {
+      assert.doesNotMatch(text, /أعمال الصيانة|التقليم/);
+      assert.match(text, /الفازات ملك للمؤسسة/);
+    } else {
+      assert.match(text, /الأشجار الداخلية/);
+      assert.match(text, /24,000/);
+    }
+    const overflow = await frame
+      .locator('main')
+      .evaluateAll(
+        (nodes) =>
+          nodes.filter((n) => n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1).length,
+      );
+    assert.equal(overflow, 0);
+    if (name !== 'long') {
+      await shot('print-' + name, [1440, 390, 320]);
+      const html = await frame.locator('html').evaluate((el) => '<!DOCTYPE html>' + el.outerHTML);
+      const target = await context.newPage();
+      await target.route(url + '/print-test', (r) => r.fulfill({ contentType: 'text/html', body: html }));
+      await target.goto(url + '/print-test');
+      await target.emulateMedia({ media: 'print' });
+      await target.evaluate(() => document.fonts.ready);
+      const pdf = await target.pdf({
+        path: path.join(output, name + '.pdf'),
+        preferCSSPageSize: true,
+        printBackground: true,
+      });
+      assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, count);
+      await target.close();
+    }
+    await box.locator('iframe').evaluate((f) => {
+      f.contentWindow.print = () => {
+        f.dataset.printed = 'yes';
+      };
+    });
+    await box.locator('[data-print]').click();
+    assert.equal(await box.locator('iframe').getAttribute('data-printed'), 'yes');
+    await box.locator('[data-close]').click();
+    await box.waitFor({ state: 'detached' });
+    console.log(name, count, 'pages');
+  };
   await page.locator('.bc-office').waitFor();
   await shot('list');
   await act('create');
@@ -199,13 +261,19 @@ try {
   assert.equal(await modal.locator('.bc-article').count(), 13);
   assert.equal(await modal.locator('.bc-sign-line').count(), 2);
   assert.match(await modal.locator('.bc-paper').innerText(), /الأشجار الداخلية \(60\)/);
+  await ctrl('notes').fill('PRIVATE-OFFICE');
   await shot('review');
+  await modal.locator('[data-do=print]').click();
+  await preview('draft', true);
+  assert.equal(appends, 0);
   await act('save');
   await modal.getByRole('alert').filter({ hasText: 'تم حفظ العقد' }).waitFor();
   assert.equal(appends, 1);
   assert.equal(rows[1].value, 24000);
   assert.equal(calls.filter((c) => c.action === 'saveRecord').length, 1);
   await act('close');
+  await page.locator('.bc-row').filter({ hasText: 'BC-2026' }).locator('[data-do=print]').click();
+  await preview('maintenance', false);
   await page.locator('.bc-row').filter({ hasText: 'BC-2026' }).getByText('تعديل').click();
   assert.equal(await ctrl('indoor').inputValue(), '60');
   await ctrl('outdoor').fill('28');
@@ -225,6 +293,7 @@ try {
   await act('next');
   assert.equal(await ctrl('frequency').inputValue(), '4');
   assert.equal(await ctrl('unit').inputValue(), 'month');
+  await ctrl('start_date').fill('2027-01-01');
   await ctrl('amount').fill('1500');
   await act('step-3');
   assert.doesNotMatch(await modal.locator('.bc-paper').innerText(), /الأشجار|الري والتقليم|أعمال الصيانة/);
@@ -232,6 +301,15 @@ try {
   await modal.getByRole('button', { name: 'إعادة محاولة الحفظ' }).waitFor();
   await act('save');
   await modal.getByRole('alert').filter({ hasText: 'تم حفظ العقد' }).waitFor();
+  await modal.locator('[data-do=print]').click();
+  await preview('flowers', true);
+  await act('step-2');
+  await act('add');
+  const extraBody = ('موعد التوريد مع إدارة الموقع. '.repeat(112) + 'خاتمة').trim();
+  await ctrl('extra.0.body').fill(extraBody);
+  await act('step-3');
+  await modal.locator('[data-do=print]').click();
+  await preview('long', true, extraBody);
   await act('close');
   assert.equal(appends, 2);
   await shot('filled', [1440, 390]);
