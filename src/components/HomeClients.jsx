@@ -40,7 +40,6 @@ const clients = [
   ['فندق تايم', 'TIME Hotel'],
   ['فنادق مكارم', 'Makarem Hotels'],
   ['فندق الماسة جراند', 'Al Massa Grand Hotel'],
-  ['كلينيك النسيم', 'Al Naseem Clinic'],
 ];
 
 export default function HomeClients({ lang }) {
