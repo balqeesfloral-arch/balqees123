@@ -1,3 +1,4 @@
+import {renderReports} from './report-studio.js';
 import {normalizeSearch,compareValues,buildCsv} from './office-tools.js';
 
 import {installOfficeHome} from './office-home.js';
@@ -276,3 +277,4 @@ function setDensity(){
 density.addEventListener('click',()=>{compact=!compact;setDensity();try{localStorage.setItem('balqees-office-density',compact?'compact':'comfortable');}catch{}});
 side.querySelector('.sidefoot').append(density);setDensity();
 installOfficeHome();
+window.renderReports=renderReports;
