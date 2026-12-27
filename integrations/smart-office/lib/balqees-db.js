@@ -1,4 +1,5 @@
 
+import { clientMovements, ledgerRows, reportSources } from './report-rows.js';
 import crypto from 'node:crypto';
 import { searchOfficeRows, prepareSearch } from './office-search.js';
 import { normalizeQuotation, QuoteError, decimal } from '../assets/quotation-model.js';
@@ -743,6 +744,9 @@ async function getClientStatement(filters={}){
   }
   if(!client) throw new Error('اختر العميل لإصدار كشف حساب المستحقات.');
 
+  if(filters.studio===true){
+    ({recs,transfers}=clientMovements(clients,client,recs,transfers));
+  }
   if(filters.strict_client_identity){
     ({recs,transfers}=strictClientRows(clients,recs,transfers,client));
     // Normalize legacy invoice references for allocation only within this
@@ -790,7 +794,7 @@ async function getClientStatement(filters={}){
   });
 
   const alloc=buildReceivableAllocation(relevantRecs,relevantTransfers);
-  const invoiceStates=relevantRecs.map(r=>Object.assign({},r,receivableState(r,alloc,filters.strict_client_identity?to:today())));
+  const invoiceStates=relevantRecs.map(r=>Object.assign({},r,receivableState(r,alloc,(filters.strict_client_identity||filters.studio===true)?to:today())));
   const openStates=invoiceStates.filter(r=>n(r.balance)>0);
 
   const aging={not_due:0,d1_30:0,d31_60:0,d61_90:0,d90_plus:0};
@@ -843,6 +847,19 @@ async function getClientStatement(filters={}){
 }
 
 export async function getReport(reportType,filters={}) {
+  if(filters.studio===true){
+    const {from='',to=today(),project='',client='',includePersonal=false}=filters;
+    if(from && to && from>to) throw Error('تاريخ البداية بعد تاريخ النهاية.');
+    if(reportType==='client_statement'){
+      if(!client) throw Error('اختر العميل أولاً.');
+      return getClientStatement({from,to,project,client,studio:true});
+    }
+    const sources=reportSources(reportType,includePersonal);
+    const all=await batchGetSheets(sources.map(key=>ENTITY[key].sheet));
+    const rows=sources.flatMap(key=>ledgerRows(key,rowsFromValues(all[ENTITY[key].sheet]),{from,to,project,client}));
+    rows.sort((a,b)=>a.date.localeCompare(b.date)||String(a.ref).localeCompare(String(b.ref)));
+    return {type:reportType,generatedAt:now(),filters:{from,to,project,client,includePersonal},rows};
+  }
   if(reportType==='client_statement') return getClientStatement(filters);
 
   const all=await batchGetSheets(['المستحقات','الحوالات','المشتريات','مصروفات العمل','الحساب الشخصي']);

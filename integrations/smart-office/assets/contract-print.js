@@ -231,13 +231,18 @@ export function showContractPrint(record, changes) {
     logo: window.PDF_BRAND_LOGO || window.BRAND_MARK,
     origin: location.origin,
   });
+  showPrintPreview(source, paginate, 'العقد', changes);
+}
+
+export function showPrintPreview(source, layout, label, changes=false) {
+  if (document.querySelector('dialog.bc-print[open]')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'bc-print bc-editor';
   dialog.dir = 'rtl';
-  dialog.setAttribute('aria-label', 'معاينة طباعة العقد');
+  dialog.setAttribute('aria-label', 'معاينة طباعة ' + label);
   dialog.innerHTML = `<div class="bc-preview">
-   <div class="bc-head"><h2>معاينة العقد</h2><button type="button" class="bc-button bc-link" data-close>إغلاق</button></div>
-   <div class="bc-print-body"><iframe title="صفحات العقد" sandbox="allow-same-origin allow-modals"></iframe></div>
+   <div class="bc-head"><h2>معاينة ${label}</h2><button type="button" class="bc-button bc-link" data-close>إغلاق</button></div>
+   <div class="bc-print-body"><iframe title="صفحات ${label}" sandbox="allow-same-origin allow-modals"></iframe></div>
    <div class="bc-foot"><div role="status">جارٍ تنسيق الصفحات…</div>
    <button type="button" class="bc-button" data-fit disabled>تكبير</button>
    <button type="button" class="bc-button bc-primary" data-print disabled>طباعة / حفظ PDF</button></div></div>`;
@@ -274,7 +279,7 @@ export function showContractPrint(record, changes) {
     const target = frame.contentDocument;
     if (!target?.querySelector('#paper')) return;
     try {
-      const count = await paginate(target);
+      const count = await layout(target);
       if (!dialog.open) return;
       target.addEventListener('keydown', handlePrint);
       observer.observe(frame);
