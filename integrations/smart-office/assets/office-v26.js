@@ -1,6 +1,6 @@
 import {normalizeSearch,compareValues,buildCsv} from './office-tools.js';
 
-const VERSION = '26.3.0';
+import {installOfficeHome} from './office-home.js';
 const $ = selector => document.querySelector(selector);
 const create = (tag,className,text) => {
   const node=document.createElement(tag);
@@ -19,40 +19,6 @@ const icon = name => {
 const page=$('#page'),side=$('#side'),menu=$('#menu'),modal=$('#modalBack');
 const tableStates=new WeakMap();
 
-// Version labels outside the original report/print code.
-function versionLabels() {
-  const badge=$('.hero-kicker span');
-  if(badge && badge.textContent!=='v'+VERSION+' • Secure') badge.textContent='v'+VERSION+' • Secure';
-}
-
-function addWorkspace() {
-  versionLabels();
-  if(window.APP?.current!=='dashboard' || !$('.hero') || $('#officeWorkspace')) return;
-  const card=create('section','card office-workspace'); card.id='officeWorkspace';
-  card.setAttribute('aria-labelledby','officeWorkspaceTitle');
-  const head=create('div','section-head'),copy=create('div');
-  const heading=create('h3',null,'مركز العمل'); heading.id='officeWorkspaceTitle';
-  copy.append(heading,create('p',null,'ابحث عن السجل، أو انتقل إلى حسابات العملاء وطلبات التسعير.'));
-  head.append(copy,create('span','badge gold','الإصدار '+VERSION));
-  const grid=create('div','office-work-grid');
-  function shortcut(tag,name,title,description,action) {
-    const link=create(tag,'office-work-link'),visual=create('span','office-work-icon'),text=create('span');
-    if(tag==='button') link.type='button';
-    visual.append(icon(name)); text.append(create('b',null,title),create('small',null,description));
-    link.append(visual,text); action(link); return link;
-  }
-  grid.append(
-    shortcut('button','search','البحث في المكتب','عميل، فاتورة، مشروع أو مستند.',link=>link.addEventListener('click',openSearch)),
-    shortcut('button','wallet','ربط الموقع والمكتب','الطلبات والتسعير والعملاء والكشوف والسداد.',link=>link.dataset.nav='portal'),
-    shortcut('a','quotes','طلبات تسعير الموقع','فتح لوحة المبيعات لمراجعة الطلبات وتسعيرها.',link=>{
-      link.href='https://balqeesfloral.vercel.app/admin/quote-requests';link.target='_blank';link.rel='noopener noreferrer';
-      link.append(create('span','office-external','↗'));
-      link.setAttribute('aria-label','طلبات تسعير الموقع — فتح في نافذة جديدة');
-    })
-  );
-  card.append(head,grid); $('.hero').after(card);
-}
-new MutationObserver(addWorkspace).observe(page,{childList:true});
 
 // Global search stays in memory and reads every office section through the authenticated API.
 const dialog=create('dialog','office-search-dialog'); dialog.id='officeSearchDialog';
@@ -308,4 +274,5 @@ function setDensity(){
   document.body.classList.toggle('office-compact',compact);density.setAttribute('aria-pressed',String(compact));density.textContent=compact?'العرض المريح':'العرض المكثّف';
 }
 density.addEventListener('click',()=>{compact=!compact;setDensity();try{localStorage.setItem('balqees-office-density',compact?'compact':'comfortable');}catch{}});
-side.querySelector('.sidefoot').append(density);setDensity();addWorkspace();
+side.querySelector('.sidefoot').append(density);setDensity();
+installOfficeHome();
