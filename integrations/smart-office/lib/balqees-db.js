@@ -977,3 +977,6 @@ export async function getPortalDocument(entity,id,clientId) {
   try {return {...validateAttachment(await readDriveAttachment(attachmentId(row[cfg.file]))),title:`${doc.title} ${row[doc.number]||''}`.slice(0,200),documentType:doc.type};}
   catch(error){if(error instanceof PortalError)throw error;throw new PortalError('FILE_UNAVAILABLE','تعذر قراءة المرفق من المكتب. استخدم PDF أو صورة حتى 3 MB وتحقق من صلاحية الملف.',409);}
 }
+
+// The importer uses exactly the same row normalization and payment allocation as reports.
+export {rowsFromValues, buildReceivableAllocation, now};

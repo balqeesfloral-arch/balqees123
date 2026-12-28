@@ -277,7 +277,20 @@ function setDensity(){
 }
 density.addEventListener('click',()=>{compact=!compact;setDensity();try{localStorage.setItem('balqees-office-density',compact?'compact':'comfortable');}catch{}});
 side.querySelector('.sidefoot').append(density);setDensity();
+window.NAV.splice(window.NAV.findIndex(([key])=>key==='receivables')+1,0,['invoiceImport','archive','الاستيراد الذكي للفواتير','الحسابات']);
 installOfficeHome();
+const officeNavigate=window.navigate;
+window.navigate=async page=>{
+  if(page!=='invoiceImport')return officeNavigate(page);
+  window.APP.current=page;
+  document.querySelector('#side').classList.remove('open');
+  window.setTitle('الاستيراد الذكي للفواتير','قراءة الفواتير ومراجعتها وربطها بالمستحقات');
+  document.querySelector('#page').textContent='جارٍ فتح الاستيراد…';
+  try{
+    const module=await import('./invoice-studio.js');
+    if(window.APP.current===page)module.renderInvoices();
+  }catch{window.toast('تعذر فتح الاستيراد، حدّث الصفحة.',true);}
+};
 window.renderReports=renderReports;
 
 window.previewOfficePrint=previewOfficePrint;
