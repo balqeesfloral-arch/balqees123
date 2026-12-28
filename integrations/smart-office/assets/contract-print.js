@@ -1,3 +1,4 @@
+import { printOfficeFrame } from './office-print.js';
 import { normalizeContract, readContract } from './contract-model.js';
 import { titles, periods, scheduleText } from './contract-terms.js';
 
@@ -203,7 +204,8 @@ export async function paginate(doc) {
     }
   }
   // Work backwards, preserving the order and keeping the cover and signature block intact.
-  const height = (node) => node.lastElementChild.getBoundingClientRect().bottom - node.getBoundingClientRect().top;
+  const height = (node) =>
+    node.lastElementChild.getBoundingClientRect().bottom - node.getBoundingClientRect().top;
   for (let i = pages.children.length - 1; i > 1; i--) {
     area = pages.children[i].querySelector('main');
     const last = pages.children[i - 1].querySelector('main');
@@ -234,7 +236,7 @@ export function showContractPrint(record, changes) {
   showPrintPreview(source, paginate, 'العقد', changes);
 }
 
-export function showPrintPreview(source, layout, label, changes=false) {
+export function showPrintPreview(source, layout, label, changes = false) {
   if (document.querySelector('dialog.bc-print[open]')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'bc-print bc-editor';
@@ -267,8 +269,7 @@ export function showPrintPreview(source, layout, label, changes=false) {
   );
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
   print.onclick = () => {
-    frame.contentWindow.focus();
-    frame.contentWindow.print();
+    printOfficeFrame(frame);
   };
   fit.onclick = () => {
     zoom = !zoom;
@@ -277,7 +278,7 @@ export function showPrintPreview(source, layout, label, changes=false) {
   };
   frame.onload = async () => {
     const target = frame.contentDocument;
-    if (!target?.querySelector('#paper')) return;
+    if (!target?.querySelector('#paper, [data-office-document]')) return;
     try {
       const count = await layout(target);
       if (!dialog.open) return;
@@ -285,8 +286,10 @@ export function showPrintPreview(source, layout, label, changes=false) {
       observer.observe(frame);
       resize();
       status.textContent =
-        count +
-        ' صفحات · A4 · اختر مقياس 100% وأوقف رؤوس المتصفح وتذييلاته.' +
+        (count ? count + ' صفحات · ' : '') +
+        (navigator.standalone
+          ? 'A4 · اختر طباعة من قائمة المشاركة.'
+          : 'A4 · اختر مقياس 100% وأوقف رؤوس المتصفح وتذييلاته.') +
         (changes ? ' التعديلات غير محفوظة وستظهر كمسودة.' : '');
       frame.style.visibility = 'visible';
       print.disabled = fit.disabled = false;
@@ -307,4 +310,33 @@ export function showPrintPreview(source, layout, label, changes=false) {
   frame.srcdoc = source;
   document.body.append(dialog);
   dialog.showModal();
+}
+
+// Legacy weekly reports, payment requests and archived records stay in the
+// same window so the installed app never navigates to a blank print window.
+export function previewOfficePrint(html) {
+  const source = html
+    .replace(
+      '</head>',
+      `<style>
+ body{overflow-wrap:anywhere}
+ @media screen{body{box-sizing:border-box;width:210mm;min-height:296mm;background:white;margin:0 auto;zoom:var(--scale,1)}html{background:#dce3df}}
+ @media print{tr{break-inside:avoid}}
+ </style></head>`,
+    )
+    .replace('<body>', '<body data-office-document>');
+  showPrintPreview(
+    source,
+    async (doc) => {
+      // Legacy templates may contain empty logo, signature or stamp slots.
+      for (const img of [...doc.images]) {
+        if (img.getAttribute('src')) continue;
+        if (img.closest('header') && window.PDF_BRAND_LOGO) img.src = window.PDF_BRAND_LOGO;
+        else img.remove();
+      }
+      await Promise.all([doc.fonts.ready, ...Array.from(doc.images, (im) => im.decode())]);
+      return null;
+    },
+    'المستند',
+  );
 }

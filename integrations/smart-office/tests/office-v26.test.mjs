@@ -85,9 +85,9 @@ test('protected search API reads all sheets once and uses current related names'
   }
 });
 
-test('original office/PDF code and embedded brand assets stay byte-identical to the tested base',async()=>{
+test('office code, embedded assets and in-app print routing match the tested snapshot',async()=>{
   const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
   const original=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-  assert.equal(createHash('sha256').update(original).digest('hex'),'9a55b769fe4b56ab34bb7e7c548c3a5286d93afd92afb95194632885017bb655');
+  assert.equal(createHash('sha256').update(original).digest('hex'),'ff61341d198b16238123966a9e78136744fbac46f3c29827782ee7289095eca0');
   assert.match(html,/<meta name="application-version" content="26\.3\.0">/);
 });

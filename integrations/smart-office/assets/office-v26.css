@@ -102,3 +102,13 @@ body.office-drawer-open .mobile-dock{visibility:hidden}
 @media(max-width:360px){#page .kpi>strong{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.mobile-dock *{transition:none!important}}
 }
+
+/* Installed app print handoff only. */
+#officeSharePrint{width:min(360px,92vw);max-height:90dvh;padding:24px;border:1px solid #e1e4da;border-radius:22px;text-align:center;background:white;color:#123e33;font:16px/1.65 OfficePlex,Arial,sans-serif}
+#officeSharePrint::backdrop{background:rgba(9,32,26,.66)}
+#officeSharePrint h2{font-size:20px;margin:0}
+#officeSharePrint p{margin:12px 0 20px}
+#officeSharePrint :is(button,a):not([hidden]){display:block;width:100%;padding:11px 6px;margin-top:8px;border-radius:12px;border:0;font:inherit;font-weight:600;background:#eef3ed;color:#154534;cursor:pointer;text-decoration:none;box-sizing:border-box}
+#officeSharePrint [data-share]:not([hidden]){color:white;background:#124938}
+#officeSharePrint [hidden]{display:none!important}
+#officeSharePrint [data-return]:not([hidden]){background:transparent}

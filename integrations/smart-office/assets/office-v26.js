@@ -1,3 +1,4 @@
+import {previewOfficePrint} from './contract-print.js';
 import {renderReports} from './report-studio.js';
 import {normalizeSearch,compareValues,buildCsv} from './office-tools.js';
 
@@ -278,3 +279,5 @@ density.addEventListener('click',()=>{compact=!compact;setDensity();try{localSto
 side.querySelector('.sidefoot').append(density);setDensity();
 installOfficeHome();
 window.renderReports=renderReports;
+
+window.previewOfficePrint=previewOfficePrint;
