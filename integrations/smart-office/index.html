@@ -101,6 +101,13 @@ body.auth-pending>.toast{visibility:hidden}
 }
 
 </style>
+<link rel="manifest" href="/office.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/app/office-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/app/favicon-32.png">
+<meta name="apple-mobile-web-app-title" content="مكتب بلقيس">
+<meta name="application-name" content="مكتب بلقيس">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="application-version" content="26.3.0">
 <link rel="stylesheet" href="/assets/office-v26.css">
 <link rel="stylesheet" href="/assets/quotation-studio.css">
@@ -1026,17 +1033,16 @@ function reportTable(rows) { return "<div class=\"table-wrap\"><table><thead><tr
 function exportRows(name, rows) { if (!rows.length)
     return toast('لا توجد بيانات للتصدير', true); var keys = __spreadArray([], __read(new Set(rows.flatMap(Object.keys))), false), csv = __spreadArray([keys.join(',')], __read(rows.map(function (r) { return keys.map(function (k) { var _a; return '"' + String((_a = r[k]) !== null && _a !== void 0 ? _a : '').replace(/"/g, '""') + '"'; }).join(','); })), false).join('\r\n'), blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '-' + todayISO() + '.csv'; a.click(); setTimeout(function () { return URL.revokeObjectURL(a.href); }, 1000); }
 function printReport(title, rows, summary) { if (!rows.length)
-    return toast('لا توجد بيانات للطباعة', true); var w = window.open('', '_blank'); w.document.write(printShell(title, "<div class=\"summary\">".concat(summary ? Object.entries(summary).map(function (_a) {
+    return toast('لا توجد بيانات للطباعة', true); var source = printShell(title, "<div class=\"summary\">".concat(summary ? Object.entries(summary).map(function (_a) {
     var _b = __read(_a, 2), k = _b[0], v = _b[1];
     return "<div><b>".concat(esc(k), "</b><span>").concat(typeof v === 'number' ? money(v) : esc(v), "</span></div>");
-}).join('') : '', "</div>").concat(reportTable(rows)))); w.document.close(); setTimeout(function () { return w.print(); }, 500); }
+}).join('') : '', "</div>").concat(reportTable(rows))); window.previewOfficePrint(source); }
 
 
 function printClientStatement(r){
     var lang = stmtLang(), tx = stmtTexts(lang), dir = stmtDir(lang), align = stmtAlign(lang);
     if(!r||!r.rows||!r.rows.length) return toast(tx.printNoData,true);
     var c=APP.company||{},cl=r.client||{},s=r.summary||{},rows=r.rows||[];
-    var w=window.open('','_blank');
     var issued=pdfDateTimeEN(new Date());
     var statementNo=r.statementNo||('ST-'+Date.now());
     var period=(r.filters&&r.filters.from?stmtDate(r.filters.from):tx.from)+' - '+(r.filters&&r.filters.to?stmtDate(r.filters.to):tx.to);
@@ -1136,7 +1142,7 @@ function printClientStatement(r){
     '<div class="footer"><span>'+esc(c.company_name||t.company)+'</span><span class="center">'+tx.statementNo+': '+esc(latinDigits(statementNo))+'</span><span class="ltr">'+esc(c.website||c.email2||c.email1||'')+'</span></div>'+
     '</div></body></html>';
 
-    w.document.write(body);w.document.close();setTimeout(function(){w.print();},700);
+    window.previewOfficePrint(body);
 }
 function infoCell25(label,value){return '<div><span>'+esc(label)+'</span><b>'+esc(value||'—')+'</b></div>';}
 function pKpi25(label,value,cls){return '<div class="kpi '+(cls||'')+'"><span>'+esc(label)+'</span><b>'+((typeof value==='number')?moneyEN(value):esc(value))+'</b></div>';}
@@ -1155,7 +1161,7 @@ else if (entity === 'contracts') {
 }
 else {
     body = "<h2>".concat(esc(r.subject || 'خطاب رسمي'), "</h2><p>\u0625\u0644\u0649 / ").concat(esc(r.recipient || ''), "</p><p style=\"white-space:pre-wrap\">").concat(esc(r.notes || ''), "</p>");
-} var w = window.open('', '_blank'); w.document.write(printShell(LABEL[entity], body, true)); w.document.close(); setTimeout(function () { return w.print(); }, 500); }
+} var source = printShell(LABEL[entity], body, true); window.previewOfficePrint(source); }
 function printShell(title, body, sign) {
     if (sign === void 0) { sign = false; }
     var c = APP.company || {};

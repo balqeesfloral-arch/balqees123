@@ -1,3 +1,4 @@
+import {printOfficeFrame} from './office-print.js';
 import {QUOTATION_EDITION,QUOTE_STATUSES,QUOTE_TEMPLATES,DEFAULT_QUOTE_TERMS,quoteMoney,calculateQuote,normalizeQuotation,quotationFromRecord} from './quotation-model.js';
 import {quotationDocument} from './quotation-print.js';
 import {normalizeSearch,buildCsv} from './office-tools.js';
@@ -124,21 +125,23 @@ async function refreshQuotes(){if(window.APP.current==='quotes')await window.ren
 async function viewSaved(row){try{const ctx=await api('getQuotationData',[row.id]);if(!ctx.record)throw new Error('العرض غير موجود.');openPreview(ctx.record,ctx);}catch(e){window.toast(e.message,true);}}
 function openPreview(record,ctx){
   const doc=quotationFromRecord(record);previewRecord=record;previewContext=ctx;previewLanguage=doc.language;
-  preview.replaceChildren();const head=h('header','qs-preview-head'),copy=h('div');const title=h('h2',null,'معاينة عرض السعر');title.id='qsPreviewTitle';copy.append(title,h('p',null,'تنسيق A4 رسمي. اختر اللغة ثم اطبع أو احفظ PDF.'));const language=h('select');language.setAttribute('aria-label','لغة معاينة الطباعة');language.append(...Object.entries(labels).map(([key,label])=>option(key,label)));language.value=previewLanguage;language.addEventListener('change',()=>{previewLanguage=language.value;drawPreview();});const actions=h('div');actions.append(language,button('طباعة / حفظ PDF','qs-button qs-primary',printPreview,'reports'),button('إغلاق المعاينة','qs-close',()=>preview.close(),'close'));head.append(copy,actions);preview.append(head);
+  preview.replaceChildren();const head=h('header','qs-preview-head'),copy=h('div');const title=h('h2',null,'معاينة عرض السعر');title.id='qsPreviewTitle';copy.append(title,h('p',null,'تنسيق A4 رسمي. اختر اللغة ثم اطبع أو احفظ PDF.'));const language=h('select');language.setAttribute('aria-label','لغة معاينة الطباعة');language.append(...Object.entries(labels).map(([key,label])=>option(key,label)));language.value=previewLanguage;language.addEventListener('change',()=>{previewLanguage=language.value;drawPreview();});const actions=h('div'),printButton=button('طباعة / حفظ PDF','qs-button qs-primary',printPreview,'reports');printButton.id='qsPrintPreview';actions.append(language,printButton,button('إغلاق المعاينة','qs-close',()=>preview.close(),'close'));head.append(copy,actions);preview.append(head);
   const status=h('p','qs-preview-status');status.id='qsPreviewStatus';status.setAttribute('role','alert');preview.append(status);previewFrame=h('iframe','qs-print-frame');previewFrame.title='معاينة مستند عرض السعر';preview.append(previewFrame);drawPreview();if(!preview.open)preview.showModal();
 }
 function drawPreview(){
+  $('#qsPrintPreview').disabled=true;
   const status=$('#qsPreviewStatus');try{const client=previewContext.clients.find(c=>c.id===previewRecord.client_id)||{},project=previewContext.projects.find(p=>p.id===previewRecord.project_id)||{};
     const assets={logo:window.PDF_BRAND_LOGO||window.ASSET?.logo||window.BRAND_MARK,signature:window.PDF_SIGNATURE||window.ASSET?.signature,stamp:window.PDF_STAMP||window.ASSET?.stamp};
     const html=quotationDocument(previewRecord,{company:previewContext.company,client,project,assets,language:previewLanguage,origin:location.origin});status.textContent='';status.hidden=true;previewFrame.hidden=false;
     if(previewURL)URL.revokeObjectURL(previewURL);previewURL=URL.createObjectURL(new Blob([html],{type:'text/html'}));previewFrame.src=previewURL;
-    previewFrame.onload=()=>{const d=previewFrame.contentDocument;if(d){const style=d.createElement('style');style.textContent='@media screen{.print-actions{display:none}body{zoom:var(--qs-screen-scale,1)}}@media print{body{zoom:1!important}}';d.head.append(style);d.body.style.setProperty('--qs-screen-scale',String(Math.min(1,previewFrame.clientWidth/740)));}};
+    const frame=previewFrame,expectedURL=previewURL;
+    frame.onload=()=>{const d=frame.contentDocument;if(!d||d.URL!==expectedURL)return;
+      Promise.all([d.fonts.ready,...Array.from(d.images,im=>im.decode().catch(()=>{}))]).then(()=>{
+        if(preview.open&&expectedURL===previewURL&&frame===previewFrame)$('#qsPrintPreview').disabled=false;
+      });if(d){const style=d.createElement('style');style.textContent='@media screen{.print-actions{display:none}body{zoom:var(--qs-screen-scale,1)}}@media print{body{zoom:1!important}}';d.head.append(style);d.body.style.setProperty('--qs-screen-scale',String(Math.min(1,previewFrame.clientWidth/740)));}};
   }catch(e){status.hidden=false;status.textContent=e.message+' افتح تعديل العرض لاستكمال الترجمة.';previewFrame.hidden=true;}
 }
-async function printPreview(){
-  if(previewFrame.hidden)return;const d=previewFrame.contentDocument;if(!d)return;
-  await Promise.all([d.fonts.ready,...[...d.images].map(im=>im.decode().catch(()=>{}))]);previewFrame.contentWindow.focus();previewFrame.contentWindow.print();
-}
+function printPreview(){printOfficeFrame(previewFrame);}
 window.addEventListener('resize',()=>{if(preview.open&&previewFrame?.contentDocument)previewFrame.contentDocument.body.style.setProperty('--qs-screen-scale',String(Math.min(1,previewFrame.clientWidth/740)));});
 
 function renderQuotes(rows){
