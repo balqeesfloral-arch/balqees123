@@ -267,3 +267,85 @@ export function columnName(n) {
   }
   return s;
 }
+
+// Resolve tab IDs at runtime. Never hard-code production spreadsheet identifiers.
+export async function appendInvoiceBatch(records, reservations) {
+  const base = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sheetId());
+  const meta = await googleFetch(base + '?fields=sheets(properties(sheetId,title))');
+  const tabs = new Map(meta.sheets.map((s) => [s.properties.title, s.properties.sheetId]));
+  const sheetIdOf = (name) => {
+    if (!tabs.has(name)) throw Error('Missing tab');
+    return tabs.get(name);
+  };
+  // Named ranges are unique in a workbook. Two concurrent approvals of the
+  // same number or file cannot both reserve the name and append their rows.
+  const requests = reservations.map((name) => ({
+    addNamedRange: {
+      namedRange: {
+        name,
+        range: {
+          sheetId: sheetIdOf('المستحقات'),
+          startRowIndex: 0,
+          endRowIndex: 1,
+          startColumnIndex: 0,
+          endColumnIndex: 1,
+        },
+      },
+    },
+  }));
+  for (const { tab, values } of records) {
+    requests.push({
+      appendCells: {
+        sheetId: sheetIdOf(tab),
+        fields: 'userEnteredValue',
+        rows: [
+          {
+            values: values.map((v) => ({
+              userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: String(v ?? '') },
+            })),
+          },
+        ],
+      },
+    });
+  }
+  await googleFetch(base + ':batchUpdate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requests }),
+  });
+}
+
+// Legacy uploads have Drive IDs but no stored checksum. Only read metadata for
+// attachments already referenced by the office, never download their contents.
+const legacyChecksums = new Map();
+export async function legacyInvoiceChecksums(ids) {
+  const result = new Map();
+  const queue = [...new Set(ids)];
+  const deadline = Date.now() + 6500;
+  async function worker() {
+    while (queue.length && Date.now() < deadline) {
+      const id = String(queue.shift());
+      if (!/^[\w-]{10,160}$/.test(id)) continue;
+      let meta = legacyChecksums.get(id);
+      if (!meta || meta.until < Date.now()) {
+        try {
+          const file = await googleFetch(
+            'https://www.googleapis.com/drive/v3/files/' +
+              id +
+              '?fields=sha256Checksum,trashed&supportsAllDrives=true',
+            { signal: AbortSignal.timeout(3000) },
+          );
+          if (file.trashed || !file.sha256Checksum) continue;
+          meta = { hash: file.sha256Checksum, until: Date.now() + 300000 };
+          if (legacyChecksums.size >= 1000) legacyChecksums.delete(legacyChecksums.keys().next().value);
+          legacyChecksums.set(id, meta);
+        } catch {
+          continue;
+        }
+      }
+      result.set(id, meta.hash);
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return result;
+}

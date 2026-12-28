@@ -151,10 +151,11 @@ try {
   await el('.oh-menu-search input').fill('عقود');
   assert.equal(await el('#nav button:visible').count(), 1);
   await el('.oh-menu-search input').press('Escape');
-  assert.equal(await el('#nav button:visible').count(), 18);
+  assert.equal(await el('#nav button:visible').count(), 19);
   await page.keyboard.press('Escape');
   await el('#side.open').waitFor({ state: 'hidden' });
-  assert.equal(await el('#nav button').count(), 18);
+  assert.equal(await el('#nav button').count(), 19);
+  assert.equal(await el('#nav [data-nav=invoiceImport]').count(), 1);
   await click('[data-costs]');
   await el('.oh-cost-links').waitFor();
   await click('#modalClose');
