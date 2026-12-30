@@ -1,3 +1,4 @@
+import {profitLedger,projectFigures,tabs as profitTabs} from './profit-ledger.js';
 
 import { clientMovements, ledgerRows, reportSources } from './report-rows.js';
 import crypto from 'node:crypto';
@@ -150,13 +151,14 @@ function partyKeyFromTransfer(t){
   if(t.party_id) return 'id:'+String(t.party_id);
   return 'name:'+String(t.party_name||'').trim().toLowerCase();
 }
-function buildReceivableAllocation(recs,transfers){
+function buildReceivableAllocation(recs,transfers,onPayment){
   const invoices=recs.map(r=>({r,remaining:n(r.invoice_total)}))
     .sort((a,b)=>String(a.r.invoice_date||a.r.created_at||'').localeCompare(String(b.r.invoice_date||b.r.created_at||'')));
   const paidByInvoice={};
-  const addPaid=(inv,amount)=>{
+  const addPaid=(inv,amount,t)=>{
     const a=Math.min(Math.max(0,amount),Math.max(0,inv.remaining));
     if(a<=0) return 0;
+    onPayment?.(inv.r,t,a);
     inv.remaining=round2(inv.remaining-a);
     const key=String(inv.r.invoice_no||'');
     paidByInvoice[key]=round2((paidByInvoice[key]||0)+a);
@@ -169,7 +171,7 @@ function buildReceivableAllocation(recs,transfers){
     const invoiceNo=String(t.invoice_no||'').trim();
     if(invoiceNo){
       const linked=invoices.find(x=>String(x.r.invoice_no||'').trim()===invoiceNo);
-      if(linked) left=round2(left-addPaid(linked,left));
+      if(linked) left=round2(left-addPaid(linked,left,t));
     }
     if(left<=0) return;
     const pkey=partyKeyFromTransfer(t);
@@ -178,7 +180,7 @@ function buildReceivableAllocation(recs,transfers){
       if(left<=0) break;
       if(inv.remaining<=0) continue;
       if(partyKeyFromReceivable(inv.r)!==pkey) continue;
-      left=round2(left-addPaid(inv,left));
+      left=round2(left-addPaid(inv,left,t));
     }
   });
   return paidByInvoice;
@@ -234,6 +236,10 @@ class SequenceManager {
   }
 }
 
+function profitProjects(all,projects) {
+  const figures=new Map(projectFigures(profitLedger(all,rowsFromValues,buildReceivableAllocation)).map(r=>[r.id,r]));
+  return projects.map(p=>({...p,...figures.get(String(p.id)),id:p.id}));
+}
 function dashboardFromData(data) {
   const recs=data.recs, transfers=data.transfers, purchases=data.purchases, expenses=data.expenses, quotes=data.quotes, contracts=data.contracts, projects=data.projects;
   const paid=buildReceivableAllocation(recs,transfers);
@@ -256,12 +262,8 @@ function dashboardFromData(data) {
       costs:purchases.filter(x=>String(x.date||'').slice(0,7)===mm).reduce((s,x)=>s+n(x.total),0)+expenses.filter(x=>String(x.date||'').slice(0,7)===mm).reduce((s,x)=>s+n(x.total),0)
     });
   }
-  const projectStats=projects.map(p=>{
-    const billed=recs.filter(r=>r.project_id===p.id).reduce((s,r)=>s+n(r.invoice_total),0);
-    const collected=transfers.filter(t=>t.direction==='وارد'&&t.project_id===p.id).reduce((s,t)=>s+n(t.amount),0);
-    const costs=purchases.filter(x=>x.project_id===p.id).reduce((s,x)=>s+n(x.total),0)+expenses.filter(x=>x.project_id===p.id).reduce((s,x)=>s+n(x.total),0);
-    return {id:p.id,name:p.name,client_name:p.client_name,billed,collected,costs,profit:billed-costs,margin:billed?((billed-costs)/billed):0,status:p.status};
-  }).sort((a,b)=>n(b.billed)-n(a.billed)).slice(0,8);
+  const projectStats=profitProjects(data.all,projects).sort((a,b)=>n(b.billed)-n(a.billed)).slice(0,8)
+    .map(({id,name,client_name,billed,collected,costs,profit,margin,status,provisional})=>({id,name,client_name,billed,collected,costs,profit,margin,status,provisional}));
 
   return {
     kpi:{
@@ -279,12 +281,13 @@ function dashboardFromData(data) {
 }
 
 export async function getInitialData(userEmail) {
-  const names=['الإعدادات','العملاء','الموردون','المشاريع','المستحقات','الحوالات','المشتريات','مصروفات العمل','عروض الأسعار','العقود'];
+  const names=['الإعدادات','الموردون','عروض الأسعار',...profitTabs];
   const all=await batchGetSheets(names);
   const clients=rowsFromValues(all['العملاء']);
   const suppliers=rowsFromValues(all['الموردون']);
   const projects=rowsFromValues(all['المشاريع']);
   const dashboard=dashboardFromData({
+    all,
     recs:rowsFromValues(all['المستحقات']),
     transfers:rowsFromValues(all['الحوالات']),
     purchases:rowsFromValues(all['المشتريات']),
@@ -325,8 +328,9 @@ export async function getLookups() {
 }
 
 export async function refreshDashboard() {
-  const all=await batchGetSheets(['المستحقات','الحوالات','المشتريات','مصروفات العمل','عروض الأسعار','العقود','المشاريع']);
+  const all=await batchGetSheets([...profitTabs,'عروض الأسعار']);
   return dashboardFromData({
+    all,
     recs:rowsFromValues(all['المستحقات']),
     transfers:rowsFromValues(all['الحوالات']),
     purchases:rowsFromValues(all['المشتريات']),
@@ -341,7 +345,7 @@ export async function listEntity(entity, options={}) {
   const cfg=entityCfg(entity);
   const need=[cfg.sheet];
   if(entity==='receivables') need.push('الحوالات');
-  if(entity==='projects') need.push('المستحقات','الحوالات','المشتريات','مصروفات العمل');
+  if(entity==='projects') need.push(...profitTabs);
   const all=await batchGetSheets([...new Set(need)]);
   let rows=rowsFromValues(all[cfg.sheet]);
 
@@ -350,15 +354,7 @@ export async function listEntity(entity, options={}) {
     const paid=buildReceivableAllocation(rows,transfers);
     rows=rows.map(r=>Object.assign({},r,receivableState(r,paid)));
   }
-  if(entity==='projects'){
-    const recs=rowsFromValues(all['المستحقات']), tr=rowsFromValues(all['الحوالات']), pur=rowsFromValues(all['المشتريات']), exp=rowsFromValues(all['مصروفات العمل']);
-    rows=rows.map(p=>{
-      const billed=recs.filter(r=>r.project_id===p.id).reduce((s,r)=>s+n(r.invoice_total),0);
-      const collected=tr.filter(t=>t.direction==='وارد'&&t.project_id===p.id).reduce((s,t)=>s+n(t.amount),0);
-      const costs=pur.filter(x=>x.project_id===p.id).reduce((s,x)=>s+n(x.total),0)+exp.filter(x=>x.project_id===p.id).reduce((s,x)=>s+n(x.total),0);
-      return Object.assign({},p,{billed,collected,costs,profit:billed-costs,margin:billed?(billed-costs)/billed:0});
-    });
-  }
+  if(entity==='projects') rows=profitProjects(all,rows);
   if(options.query){
     const q=String(options.query).trim().toLowerCase();
     rows=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(q));

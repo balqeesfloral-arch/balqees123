@@ -173,6 +173,16 @@ window.drawEntity=function(entity,rows) {
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     window.toast('تم تصدير '+state.visible.length+' سجل من النتائج الظاهرة');
   });
+  if(entity==='projects'){
+    const profit=create('button','mini','تحليل الربحية');
+    profit.type='button';profit.onclick=()=>window.navigate('profit');
+    tools.append(profit);
+    for(const {tr,row} of state.entries){
+      const link=create('button','mini',row.provisional?'الربحية · أولي':'تحليل الربحية');
+      link.type='button';link.onclick=()=>window.navigate('profit',{project:String(row.id)});
+      tr.querySelector('.actions')?.prepend(link);
+    }
+  }
   tools.append(reset,download,create('span','office-table-note',rows.length>=800?'المعروض أحدث 800 سجل. استخدم البحث الشامل للسجلات الأقدم.':'اضغط عنوان العمود للفرز. التصدير يشمل النتائج الظاهرة.'));
   card.querySelector('.toolbar').after(tools);
   const hint=create('p','office-scroll-hint','↔ اسحب الجدول أفقيًا لعرض بقية الأعمدة.');tools.after(hint);
@@ -278,9 +288,22 @@ function setDensity(){
 density.addEventListener('click',()=>{compact=!compact;setDensity();try{localStorage.setItem('balqees-office-density',compact?'compact':'comfortable');}catch{}});
 side.querySelector('.sidefoot').append(density);setDensity();
 window.NAV.splice(window.NAV.findIndex(([key])=>key==='receivables')+1,0,['invoiceImport','archive','الاستيراد الذكي للفواتير','الحسابات']);
+window.NAV.splice(window.NAV.findIndex(([key])=>key==='projects')+1,0,['profit','trend','ربحية العقود والمشاريع','العمل']);
 installOfficeHome();
 const officeNavigate=window.navigate;
-window.navigate=async page=>{
+window.navigate=async (page,selection={})=>{
+  if(page==='profit'){
+    window.APP.current=page;
+    closeDrawer();
+    window.setTitle('ربحية العقود والمشاريع','تحليل الإيرادات والتكاليف وساعات العمل');
+    const host=document.querySelector('#page');
+    host.textContent='جارٍ فتح الربحية…';
+    try{
+      const module=await import('./profit-studio.js');
+      if(window.APP.current===page)module.renderProfit(selection);
+    }catch{host.textContent='تعذّر فتح الربحية. حدّث الصفحة.';}
+    return;
+  }
   if(page!=='invoiceImport')return officeNavigate(page);
   window.APP.current=page;
   document.querySelector('#side').classList.remove('open');
