@@ -1,5 +1,11 @@
-const CACHE = 'balqees-field-shell-v1';
+const CACHE = 'balqees-field-shell-v2';
 const files = [
+  '/assets/entry/entry.css',
+  '/assets/entry/entry.js',
+  '/assets/entry/garden.js',
+  '/assets/entry/engraving.js',
+  '/assets/entry/balqees.webp',
+  '/assets/quote-fonts/naskh-bold.ttf',
   '/worker/',
   '/worker/index.html',
   '/worker/shift.js',

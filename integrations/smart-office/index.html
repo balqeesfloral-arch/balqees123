@@ -38,68 +38,8 @@ body.auth-pending>.app,
 body.auth-pending>.mobile-dock,
 body.auth-pending>.modal-back,
 body.auth-pending>.toast{visibility:hidden}
-.auth-gate{
-  position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;
-  background:
-    radial-gradient(circle at 16% 12%,rgba(214,180,95,.16),transparent 27%),
-    radial-gradient(circle at 84% 88%,rgba(94,125,62,.18),transparent 28%),
-    linear-gradient(135deg,#101c10 0%,#1a2d17 48%,#263918 100%);
-  color:#fff;overflow:auto
-}
+.auth-gate{position:fixed;inset:0;z-index:9999;background:#083831;color:#fff;overflow:auto}
 .auth-gate.hidden{display:none}
-.auth-gate:before{
-  content:"";position:absolute;width:520px;height:520px;right:-180px;top:-190px;border-radius:50%;
-  border:1px solid rgba(214,180,95,.13);
-  box-shadow:0 0 0 42px rgba(214,180,95,.03),0 0 0 86px rgba(214,180,95,.025);
-}
-.auth-gate:after{
-  content:"";position:absolute;inset:0;pointer-events:none;opacity:.23;
-  background-image:linear-gradient(135deg,transparent 0 49.5%,rgba(255,255,255,.055) 50%,transparent 50.5%);
-  background-size:76px 76px
-}
-.auth-shell{width:min(1050px,100%);display:grid;grid-template-columns:1.12fr .88fr;min-height:610px;
-  border:1px solid rgba(255,255,255,.1);border-radius:34px;overflow:hidden;position:relative;z-index:2;
-  background:rgba(255,255,255,.055);backdrop-filter:blur(24px) saturate(130%);
-  box-shadow:0 42px 100px rgba(0,0,0,.34)}
-.auth-visual{padding:54px;display:flex;flex-direction:column;justify-content:space-between;position:relative;
-  background:linear-gradient(150deg,rgba(255,255,255,.04),rgba(0,0,0,.13))}
-.auth-brand{display:flex;align-items:center;gap:15px}
-.auth-brandmark{width:66px;height:66px;border-radius:21px;background:#fff;display:grid;place-items:center;
-  box-shadow:0 16px 34px rgba(0,0,0,.23);overflow:hidden;padding:8px}
-.auth-brandmark img{width:100%;height:100%;object-fit:contain}
-.auth-brand strong{font-size:19px;display:block}.auth-brand span{font-size:11px;color:rgba(255,255,255,.54);display:block;margin-top:4px}
-.auth-copy{max-width:570px;margin:60px 0}.auth-copy .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid rgba(214,180,95,.24);
-  background:rgba(214,180,95,.08);border-radius:999px;color:#ead49b;font-size:10px;font-weight:800}
-.auth-copy h1{font-size:43px;line-height:1.25;margin:18px 0 13px;letter-spacing:-1px}
-.auth-copy p{margin:0;color:rgba(255,255,255,.67);line-height:2;font-size:13px;max-width:520px}
-.auth-points{display:flex;gap:18px;flex-wrap:wrap;color:rgba(255,255,255,.55);font-size:10px}
-.auth-points span{display:flex;align-items:center;gap:7px}.auth-dot{width:6px;height:6px;border-radius:50%;background:#d6b45f;box-shadow:0 0 0 4px rgba(214,180,95,.08)}
-.auth-panel{background:#f8f7f2;color:#172018;padding:46px;display:flex;align-items:center}
-.auth-card{width:100%;max-width:390px;margin:auto}
-.auth-lock{width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:#edf1e7;color:#476034;border:1px solid #dde6d5;margin-bottom:22px}
-.auth-lock svg{width:25px;height:25px}
-.auth-card h2{font-size:25px;margin:0 0 8px}.auth-card>p{font-size:12px;color:#737b70;line-height:1.8;margin:0 0 24px}
-.google-button-wrap{min-height:46px;display:grid;place-items:center;margin:6px 0 13px}
-.auth-status{min-height:22px;font-size:11px;text-align:center;color:#747b70;margin-top:10px}
-.auth-status.bad{color:#a83b33;background:#fff0ed;border:1px solid #f3d7d2;border-radius:11px;padding:9px}
-.auth-secure{margin-top:24px;padding-top:18px;border-top:1px solid #e5e5df;display:flex;gap:10px;align-items:flex-start;color:#82877f;font-size:10px;line-height:1.7}
-.auth-secure svg{width:17px;height:17px;flex:0 0 auto;color:#54713b}
-.auth-loader{width:28px;height:28px;border:3px solid #e4e7df;border-top-color:#58713b;border-radius:50%;animation:authspin .7s linear infinite}
-@keyframes authspin{to{transform:rotate(360deg)}}
-.logout-link{margin-top:10px;width:100%;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035);color:rgba(255,255,255,.62);
-  border-radius:11px;padding:7px 9px;font-size:9px;display:flex;align-items:center;justify-content:center;gap:6px}
-.logout-link:hover{color:#fff;background:rgba(255,255,255,.07)}
-@media(max-width:850px){
-  .auth-shell{grid-template-columns:1fr;min-height:0;max-width:520px}.auth-visual{padding:28px;min-height:300px}
-  .auth-copy{margin:34px 0 20px}.auth-copy h1{font-size:30px}.auth-copy p{font-size:11px}
-  .auth-panel{padding:30px 24px}.auth-points{display:none}
-}
-@media(max-width:520px){
-  .auth-gate{padding:10px}.auth-shell{border-radius:25px}.auth-visual{padding:23px;min-height:270px}
-  .auth-brandmark{width:54px;height:54px;border-radius:17px}.auth-brand strong{font-size:16px}
-  .auth-copy h1{font-size:27px}.auth-panel{padding:27px 20px}.auth-card h2{font-size:22px}
-}
-
 </style>
 <link rel="manifest" href="/office.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/app/office-180.png">
@@ -113,47 +53,21 @@ body.auth-pending>.toast{visibility:hidden}
 <link rel="stylesheet" href="/assets/quotation-studio.css">
 <link rel="stylesheet" href="/assets/letter-studio.css">
 <link rel="stylesheet" href="/assets/contract-studio.css">
+<link rel="preload" as="image" href="/assets/entry/balqees.webp">
+<link rel="stylesheet" href="/assets/entry/entry.css">
 </head>
 <body class="auth-pending">
 
-<section class="auth-gate" id="authGate" aria-live="polite">
-  <div class="auth-shell">
-    <div class="auth-visual">
-      <div class="auth-brand">
-        <div class="auth-brandmark" id="authBrandMark">ب</div>
-        <div><strong>مكتب بلقيس الذكي</strong><span>Balqees Smart Office • v26.3.0 Direct</span></div>
-      </div>
-      <div class="auth-copy">
-        <div class="eyebrow"><span class="auth-dot"></span> بوابة خاصة وآمنة</div>
-        <h1>إدارة أعمال بلقيس<br>بهدوءٍ ووضوح.</h1>
-        <p>المكتب الإداري والمالي لمؤسسة بلقيس الورد للزهور. دخول مخصص للحسابات المعتمدة فقط، مع حماية للواجهة والعمليات والبيانات.</p>
-      </div>
-      <div class="auth-points">
-        <span><i class="auth-dot"></i> دخول Google موثّق</span>
-        <span><i class="auth-dot"></i> جلسة آمنة ومشفرة</span>
-        <span><i class="auth-dot"></i> البيانات لا تظهر لغير المصرح لهم</span>
-      </div>
-    </div>
-    <div class="auth-panel">
-      <div class="auth-card">
-        <div class="auth-lock">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2"/>
-          </svg>
-        </div>
-        <h2>تسجيل الدخول</h2>
-        <p>استخدم حساب Google المعتمد للوصول إلى مكتب بلقيس. أي حساب غير مصرح له سيتم رفضه تلقائيًا.</p>
-        <div class="google-button-wrap" id="googleButton"><div class="auth-loader"></div></div>
-        <div class="auth-status" id="authStatus">جاري تجهيز تسجيل الدخول الآمن…</div>
-        <a href="/worker/" style="display:block;margin:12px auto;text-align:center;color:#21523d;font-weight:700">دخول الفريق الميداني · Staff</a>
-        <div class="auth-secure">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 6v5c0 5 3.4 8.4 8 10 4.6-1.6 8-5 8-10V6l-8-3Z"/><path d="m9 12 2 2 4-5"/></svg>
-          <span>لا يتم تخزين كلمة مرور Google داخل مكتب بلقيس. التحقق يتم بواسطة Google ثم تُنشأ جلسة دخول آمنة على الخادم.</span>
-        </div>
-      </div>
-    </div>
-  </div>
+<section class="auth-gate" id="authGate" aria-label="بوابات مكتب بلقيس">
+ <div id="bq-admin" class="bq-sign">
+   <h2 tabindex="-1">بوابة الإدارة</h2>
+   <div id="googleButton"></div>
+   <div id="authStatus" aria-live="polite">جارٍ تجهيز تسجيل الدخول الآمن…</div>
+   <button class="bq-return" type="button">العودة لاختيار البوابة</button>
+ </div>
+ <a class="bq-fallback" href="/worker/">بوابة فريق العمل</a>
 </section>
+<script type="module" src="/assets/entry/entry.js"></script>
 
 <div class="app">
 <aside class="side" id="side"><div class="brand"><div class="brand-logo"><img src="data:image/webp;base64,UklGRugCAABXRUJQVlA4INwCAAAQEgCdASqAAIAAPnk8m0mkoyKhJJVYmJAPCWdu4XPpsfIi56fzwANsbz1XRM9TtvQFd0V7RxMubSdzQvJ6ZqSSjcbNXdB2NFkYdzbTqpRugxYr5rfeMsLkDihIrCx35EDec2K7Cc2c6PQ3rVLabYygR/oqczsK5dnDXYIE6/f6lEWy5MoNbKcdYHL/vqd6qcGRtsNtbLzmzaAA/v92IMvQ8lC4Ez3GzWvViyY/wdhXiuTYfVc4PxKw8z9P7mvRE/bUkmid19A7Zk9+RNahilOod1QTSw7/hLtejv6nKuDScNN5gqofjRpM+fR+FphCi7rkbo7dvGjs01WnfIHVdjdAM91q4tfGoorZn0uiF7nWWLtCoKLfHOGi0ewT8AHXUPMuQNVmIiNmvEH1g9vojdIr+nWGMOQwXGAZHxzUx7RXJDigK/wxs7oWDCGvDGB7qlPm9PeraA1B0m3502Txb638/6sLDbFx6OXTbnr9/vKwczfxHDDw5GNBeC1qCSShN0zE4NZY7SzhrUu5Ker/LU+E0B9wbllNokP7YrQAVcknH4kfWNECYvANdbuQu/5+8GJ9k5vdqoI/2g5ZPp1OaZqE/KOaUHXOM5cYXnuiro/37emSnxgqtEUSEAbPHQN4EyweRk7gsyONfoTvgbbMDyPci8Z9DLGjBVfTHIa9k4ltMutXb9v0DnJNB2OIevRf3xPZQE7Xg6Grq1NPKx4OsI/N7uUFsIKNdeRD1TJxqhWY5txm4mPCMouIXiJKT0/jAGLuLYJPEFYUrxoSTEmNTRYpfmlA8bhL3mNBBU9I+VjVPhcTaFkxzV6f/xUuDeoLukB2r9Xji1ydbvQRN4Nqu3Ukm7svCeK3FavR2yznd7buMdtvWoYFxF2xqi8dhtcyT89QYAjmmph0/+Bg29Ymj3fE4a8HmQCtHK8TODsfYDMuJ7GtRYBYqqREw9BBmbktEa+xD3awbAh4XkAAAAA=" alt="بلقيس"></div><div><strong>مكتب بلقيس الذكي</strong><small><span class="live-dot"></span>v26.3.0 • Secure</small></div></div><nav class="nav" id="nav"></nav><div class="sidefoot"><div class="sidefoot-head"><span class="cloudIcon"></span>سحابة بلقيس</div>Google Sheets مباشر • Drive مباشر<span id="userEmail"></span><button class="logout-link" id="logoutBtn" type="button">تسجيل الخروج من المكتب</button></div></aside>
