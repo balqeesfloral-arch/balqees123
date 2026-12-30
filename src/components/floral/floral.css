@@ -38,3 +38,12 @@ html.balqees-reduce-motion .floral-transition {
     display: none;
   }
 }
+
+.floral-transition[data-motion='cascade'] {
+  z-index: 2147483647;
+}
+.floral-transition[data-motion='cascade'] > canvas {
+  will-change: transform;
+  max-width: none;
+  max-height: none;
+}

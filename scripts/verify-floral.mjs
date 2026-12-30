@@ -37,12 +37,14 @@ try {
     const context = await browser.newContext({ ...devices[name], serviceWorkers: 'block' });
     const page = await context.newPage();
     if (i) await page.setViewportSize({ width: 1366, height: 768 });
+    const capture = !!process.env.CAPTURE;
+    if (capture) await page.clock.install({ time: new Date('2026-12-30T12:00:00Z') });
     const errors = [];
     page.on('pageerror', (e) => {
       errors.push(e.message);
       console.log('Error', e.message.slice(0, 130));
     });
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(wk ? 20000 : 6000);
     let slow = false;
     await page.route('**/*', async (route) => {
       const req = route.request(),
@@ -60,6 +62,24 @@ try {
       const starts = new WeakMap();
       new MutationObserver((list) => {
         for (const m of list) {
+          if (m.attributeName === 'data-phase' && m.target.dataset.phase === 'covered') {
+            const rec = starts.get(m.target);
+            const band = m.target.querySelector('.flower-band');
+            const box = band.getBoundingClientRect();
+            const scale = band.height / box.height;
+            const pixels = band
+              .getContext('2d')
+              .getImageData(
+                0,
+                Math.floor(-box.top * scale),
+                band.width,
+                Math.ceil(innerHeight * scale) + 1,
+              ).data;
+            rec.gaps = 0;
+            for (let i = 3; i < pixels.length; i += 4) if (pixels[i] !== 255) rec.gaps++;
+            rec.full = box.left <= 0 && box.right >= innerWidth && box.top <= 0 && box.bottom >= innerHeight;
+            rec.services = !!document.querySelector('.services-hero');
+          }
           for (const n of m.addedNodes)
             if (n.classList?.contains('floral-transition')) {
               const record = {
@@ -67,6 +87,7 @@ try {
                 start: performance.now(),
                 pointer: getComputedStyle(n).pointerEvents,
                 frames: 0,
+                home: !!document.querySelector('.hero-primary'),
               };
               window.transitions.push(record);
               starts.set(n, record);
@@ -84,11 +105,11 @@ try {
               rec.elapsed = performance.now() - rec.start;
             }
         }
-      }).observe(document, { subtree: true, childList: true });
+      }).observe(document, { subtree: true, childList: true, attributeFilter: ['data-phase'] });
     });
     await page.goto(url);
     await page.locator('.hero-primary').waitFor();
-    await page.waitForTimeout(wk ? 1100 : 600);
+    await page.waitForTimeout(wk ? 2400 : 600);
     const nav = (path) => page.locator('.bottom-nav a[href="' + path + '"]').evaluate((a) => a.click());
     const layer = page.locator('.floral-transition');
     const shot = async (key) =>
@@ -98,10 +119,19 @@ try {
       await page.waitForTimeout(65);
     };
     assert.equal(await layer.count(), 0);
+    if (capture) await page.clock.pauseAt(new Date('2026-12-30T12:01:00Z'));
     await nav('/services');
+    if (capture) await page.clock.runFor(32);
     await layer.waitFor({ state: 'attached' });
-    await page.waitForTimeout(process.env.CAPTURE ? 300 : 20);
-    await shot('cascade');
+    if (capture) {
+      await page.clock.runFor(283);
+      await shot('descent');
+      await page.clock.runFor(230);
+      await shot('cascade');
+      await page.clock.runFor(195);
+      await shot('reveal');
+      await page.clock.resume();
+    }
     await idle();
     await nav('/store');
     await page.locator('main#main-content .store-product-more').first().waitFor();
@@ -131,9 +161,15 @@ try {
       records.map((r) => r.kind),
       ['cascade', 'cascade', 'breeze', 'breeze'],
     );
+    assert.ok(records[0].home && records[0].services);
+    console.log(
+      'Midpoint uncovered pixels',
+      records.slice(0, 2).map((r) => r.gaps),
+    );
+    assert.ok(records.slice(0, 2).every((r) => r.full && r.gaps === 0));
     assert.ok(records.every((r) => r.pointer === 'none'));
     if (!process.env.CAPTURE)
-      assert.ok(records.every((r) => r.elapsed < (r.kind === 'cascade' ? 950 : 495) && r.frames >= 2));
+      assert.ok(records.every((r) => r.elapsed < (r.kind === 'cascade' ? 1250 : 495) && r.frames >= 2));
     await page.evaluate(async () => {
       for (const url of ['/about', '/services', '/projects']) {
         document.querySelector('.bottom-nav a[href="' + url + '"]').click();
@@ -141,6 +177,7 @@ try {
       }
     });
     await page.waitForURL('**/projects');
+    await page.locator('.projects-grid').waitFor();
     await idle();
     assert.equal((await page.evaluate(() => window.transitions)).length, 5);
     await page.waitForTimeout(540);
@@ -148,6 +185,7 @@ try {
     await layer.waitFor({ state: 'attached' });
     await page.evaluate(() => window.dispatchEvent(new Event('touchmove')));
     await idle();
+    await page.locator('.hero-primary').waitFor();
     await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
     assert.ok(await page.evaluate(() => scrollY > 0));
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -164,6 +202,25 @@ try {
     await page.waitForTimeout(200);
     assert.equal(await page.evaluate(() => window.transitions.length), count);
     assert.equal(await page.locator('.floral-transition').count(), 0);
+    // Back while a main route is still descending must not replay the outgoing destination.
+    await page.waitForTimeout(600);
+    await nav('/services');
+    await layer.waitFor({ state: 'attached' });
+    await page.goBack();
+    await page.waitForURL('**/about');
+    await idle();
+    await page.waitForTimeout(1100);
+    await page.locator('.about-page').waitFor();
+    assert.equal(await layer.count(), 0);
+    if (i === 1) {
+      // A failed first download must not block the target or leave a backdrop.
+      await page.route('**/flowers-*.webp', (route) => route.abort());
+      await page.reload();
+      await page.locator('.about-page').waitFor();
+      await nav('/services');
+      await page.locator('.services-hero').waitFor();
+      assert.equal(await layer.count(), 0);
+    }
     assert.deepEqual(errors, []);
     console.log('PASS', name);
     await browser.close();

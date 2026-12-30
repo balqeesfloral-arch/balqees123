@@ -64,7 +64,7 @@ export default class FloralTransition extends Component {
     const { pathname, disabled } = this.props;
     if (pathname === prev.pathname) return null;
     const kind = motionBetween(prev.pathname, pathname);
-    if (!kind || disabled || reduced() || document.hidden) return null;
+    if (kind !== 'breeze' || disabled || reduced() || document.hidden) return null;
     if (performance.now() < this.quietUntil) return { rapid: true };
     return { kind, old: previousView(this.page.current, prev.pathname) };
   }
@@ -91,26 +91,15 @@ export default class FloralTransition extends Component {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx || !w || !h) return;
-    const full = kind === 'cascade',
-      rtl = document.documentElement.dir === 'rtl';
+    const rtl = document.documentElement.dir === 'rtl';
     const scale = Math.min(devicePixelRatio || 1, 1.25, Math.sqrt(980000 / (w * h)));
     canvas.width = Math.round(w * scale);
 
-    // Let the compositor carry the whole wave even if a catalog response
-    // briefly occupies the main thread. JS only animates the local flutter.
-    const track = full && canvas.animate && h >= w * 0.55;
-    const padding = track ? Math.ceil(Math.max(50, h * 0.12)) : 0;
-    canvas.height = Math.round((h + 2 * padding) * scale);
+    canvas.height = Math.round(h * scale);
     ctx.scale(scale, scale);
-    if (track) {
-      canvas.style.top = -padding + 'px';
-      canvas.style.height = h + 2 * padding + 'px';
-
-      ctx.translate(0, padding);
-    }
     const bank = specimens();
     if (!bank.ready) return;
-    const items = particles(w, h, full);
+    const items = particles(w, h);
     const layer = document.createElement('div');
     layer.className = 'floral-transition';
     layer.dataset.motion = kind;
@@ -140,11 +129,6 @@ export default class FloralTransition extends Component {
     this.stop = stop;
     this.last = performance.now();
     this.quietUntil = this.last + duration[kind];
-    if (track)
-      canvas.animate(
-        [{ transform: 'translate3d(0,' + -h + 'px,0)' }, { transform: 'translate3d(0,' + h + 'px,0)' }],
-        { duration: duration[kind], fill: 'both' },
-      );
     const paint = (now) => {
       const t = Math.max(0, (now - this.last) / duration[kind]);
       if (t >= 1 || disposed) {
@@ -152,7 +136,7 @@ export default class FloralTransition extends Component {
         return;
       }
 
-      render(ctx, bank, items, w, h, t, full, rtl, padding);
+      render(ctx, bank, items, w, h, t, rtl);
       frame = requestAnimationFrame(paint);
     };
     document.addEventListener('visibilitychange', stop);
@@ -164,10 +148,10 @@ export default class FloralTransition extends Component {
     this.page.current.after(layer);
     if (!old)
       arrival = this.page.current.animate?.([{ opacity: 0.55 }, { opacity: 1 }], {
-        duration: full ? 310 : 220,
+        duration: 220,
         easing: 'ease-out',
       });
-    reveal(old, kind);
+    reveal(old);
     paint(this.last);
   }
   render() {

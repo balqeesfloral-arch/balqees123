@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Home, Store, ShoppingBag, Images, Info, UserRound, Globe2, MapPin } from 'lucide-react';
+import { useCurtainLocation } from './floral/useCurtainLocation';
 import FloralTransition from './floral/FloralTransition';
 import BrandMark from './BrandMark';
 import SeasonMessageWidget from './SeasonMessageWidget';
@@ -13,7 +14,7 @@ import { useSystemSettings } from '../lib/systemSettings';
 const nav = [['/', Home, 'home'], ['/services', Store, 'services'], ['/store', ShoppingBag, 'store'], ['/projects', Images, 'projects'], ['/about', Info, 'about'], ['/account', UserRound, 'account']];
 
 export default function Layout({ lang, setLang, children, customerPreferences }) {
-  const location = useLocation();
+  const destination = useLocation();
   const ar = lang === 'ar', t = copy[lang];
   const { settings } = useSystemSettings();
   const siteUi = settings.site_ui;
@@ -22,6 +23,7 @@ export default function Layout({ lang, setLang, children, customerPreferences })
   const quietMode = customerPreferences?.quiet_mode === true;
   const reduceMotion = quietMode || customerPreferences?.reduce_motion === true;
   const season = seasonDesigns[seasonKey] || seasonDesigns.default;
+  const location = useCurtainLocation(destination, siteUi.motion === false || reduceMotion, season.image);
 
   useEffect(() => {
     const syncSeason = () => setDetected(getSaudiSeason().key);
@@ -74,7 +76,7 @@ export default function Layout({ lang, setLang, children, customerPreferences })
           </div>
         </div>
       </header>
-      <FloralTransition pathname={location.pathname} disabled={siteUi.motion === false || reduceMotion}>{children}</FloralTransition>
+      <FloralTransition pathname={location.pathname} disabled={siteUi.motion === false || reduceMotion}>{children(location)}</FloralTransition>
       {siteUi.showSeasonMessage !== false && !quietMode && <SeasonMessageWidget lang={lang}/>} 
       <SupportWidget lang={lang}/>
       <nav className={`bottom-nav ${siteUi.showBottomLabels === false ? 'labels-hidden' : ''}`} aria-label={ar ? 'التنقل الرئيسي' : 'Main navigation'}>
