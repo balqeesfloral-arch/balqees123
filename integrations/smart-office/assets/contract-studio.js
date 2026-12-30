@@ -753,7 +753,7 @@ function draw(data) {
         <div><small>${html(r.contract_no)} · ${html(r.status)}</small><h3>${html(r.client_name || 'عميل')}</h3>
         <p>${html(title)}${r.project_name ? ' · ' + html(r.project_name) : ''}</p></div>
         <div><small>مدة العقد</small><bdi>${html(r.start_date)} — ${html(r.end_date)}</bdi><strong>${money(r.value)}</strong></div>
-        <div class="bc-actions">${button('review', d ? 'مراجعة' : 'طباعة الملخص')}${d ? button('print', 'معاينة وطباعة', 'bc-soft') : ''}${button('edit', 'تعديل', 'bc-soft')}
+        <div class="bc-actions">${button('profit','الربحية','bc-soft')}${button('review', d ? 'مراجعة' : 'طباعة الملخص')}${d ? button('print', 'معاينة وطباعة', 'bc-soft') : ''}${button('edit', 'تعديل', 'bc-soft')}
         ${r.file_id ? `<a class="bc-button" href="https://drive.google.com/file/d/${encodeURIComponent(r.file_id)}/view" target="_blank" rel="noreferrer">المرفق</a>` : ''}
         ${button('delete', 'حذف', 'bc-link')}</div></article>`;
       })
@@ -766,6 +766,7 @@ function draw(data) {
     const key = e.target.closest('[data-do]')?.dataset.do;
     if (!key) return;
     const row = rows[e.target.closest('[data-index]')?.dataset.index];
+    if (key === 'profit') return window.navigate('profit',{scope:'c:'+row.id});
     if (key === 'create') return openEditor();
     if (key === 'upload') return prior.open('contracts', {});
     if (key === 'edit') return window.editRecord('contracts', row);

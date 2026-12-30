@@ -390,7 +390,7 @@ function renderHome() {
     <div class="oh-middle"><section class="oh-box oh-chart">${chart(flow)}</section>${priorities(data.kpi)}</div>
     <div class="oh-pair">
     ${records('أعلى المتأخرات', 'receivables', data.topOverdue, 'لا توجد فواتير متأخرة.', (r) => `<div class="oh-entry"><div><strong>${esc(r.client_name)}</strong><small>استحقاق <bdi>${esc(r.due_date)}</bdi></small></div><b>${amount(r.balance)}</b></div>`)}
-    ${records('أداء المشاريع', 'projects', data.projectStats, 'أضف مشروعًا لعرض تكاليفه وربحيته.', (r) => `<div class="oh-entry"><div><strong>${esc(r.name)}</strong><small>${esc(r.client_name)} · مفوتر ${amount(r.billed)} · تكاليف ${amount(r.costs)}</small></div><b class="${numeric(r.profit) < 0 ? 'oh-loss' : 'oh-profit'}">${amount(r.profit)}</b></div>`)}
+    ${records('أداء المشاريع', 'projects', data.projectStats, 'أضف مشروعًا لعرض تكاليفه وربحيته.', (r) => `<div class="oh-entry"><div><strong>${esc(r.name)}</strong><small>${esc(r.client_name)}${r.provisional ? ' · أولي' : ''} · مفوتر ${amount(r.billed)} · تكاليف ${amount(r.costs)}</small></div><b class="${numeric(r.profit) < 0 ? 'oh-loss' : 'oh-profit'}">${amount(r.profit)}</b></div>`)}
     </div>${workspace()}
   </div>`;
   connectChart(flow);

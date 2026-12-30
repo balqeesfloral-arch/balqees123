@@ -149,12 +149,13 @@ try {
   );
   await shot('menu', 320, 710);
   await el('.oh-menu-search input').fill('عقود');
-  assert.equal(await el('#nav button:visible').count(), 1);
+  assert.deepEqual(await el('#nav button:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.nav).sort()), ['contracts','profit']);
   await el('.oh-menu-search input').press('Escape');
-  assert.equal(await el('#nav button:visible').count(), 19);
+  assert.equal(await el('#nav button:visible').count(), 20);
   await page.keyboard.press('Escape');
   await el('#side.open').waitFor({ state: 'hidden' });
-  assert.equal(await el('#nav button').count(), 19);
+  assert.equal(await el('#nav button').count(), 20);
+  assert.equal(await el('#nav [data-nav=profit]').count(), 1);
   assert.equal(await el('#nav [data-nav=invoiceImport]').count(), 1);
   await click('[data-costs]');
   await el('.oh-cost-links').waitFor();
