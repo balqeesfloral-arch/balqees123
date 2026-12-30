@@ -16,6 +16,10 @@ function serviceAccount() {
   }
 }
 
+export function officeServiceEmail() {
+  return serviceAccount().client_email;
+}
+
 function b64url(value) {
   return Buffer.from(value).toString('base64url');
 }
@@ -348,4 +352,10 @@ export async function legacyInvoiceChecksums(ids) {
   }
   await Promise.all(Array.from({ length: 4 }, worker));
   return result;
+}
+
+// Used by the field store so its protected records and the corresponding
+// approved visit can be committed in the same spreadsheet transaction.
+export function officeSheets(path,options) {
+  return googleFetch('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(sheetId())+path,options);
 }

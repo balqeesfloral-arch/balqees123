@@ -1,16 +1,29 @@
-import { createSession, sessionCookie, verifyGoogleCredential } from '../lib/auth.js';
-
+import { createSession, sessionCookie, verifyGoogleIdentity } from '../lib/auth.js';
+import { login, clearWorker } from '../lib/field-auth.js';
+import { readStore } from '../lib/field-store.js';
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store, max-age=0');
-  if (req.method !== 'POST') return res.status(405).json({ ok:false, error:'Method not allowed' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (
+    req.method !== 'POST' ||
+    !req.headers['content-type']?.startsWith('application/json') ||
+    req.headers['sec-fetch-site'] === 'cross-site'
+  )
+    return res.status(403).json({ ok: false });
   try {
-    const credential = req.body && req.body.credential;
-    if (!credential) return res.status(400).json({ ok:false, error:'بيانات تسجيل الدخول غير مكتملة.' });
-    const user = await verifyGoogleCredential(credential);
-    const token = createSession(user.email);
-    res.setHeader('Set-Cookie', sessionCookie(token));
-    return res.status(200).json({ ok:true, user:{ email:user.email, name:user.name } });
-  } catch (e) {
-    return res.status(401).json({ ok:false, error:e && e.message ? e.message : 'تم رفض تسجيل الدخول.' });
+    const user = await verifyGoogleIdentity(req.body.credential);
+    if (
+      user.email !==
+      String(process.env.BALQEES_ALLOWED_EMAIL || '')
+        .trim()
+        .toLowerCase()
+    ) {
+      const signed = await login(await readStore(), req, Date.now(), user);
+      res.setHeader('Set-Cookie', signed.cookies);
+      return res.json(signed.data);
+    }
+    res.setHeader('Set-Cookie', [sessionCookie(createSession(user.email)), clearWorker()]);
+    return res.json({ ok: true, user: { email: user.email, name: user.name, role: 'admin' } });
+  } catch {
+    return res.status(401).json({ ok: false, error: 'تعذّر الدخول. اختر حساب Google المعتمد.' });
   }
 }

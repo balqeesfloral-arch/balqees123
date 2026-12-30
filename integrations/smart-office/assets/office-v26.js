@@ -289,9 +289,24 @@ density.addEventListener('click',()=>{compact=!compact;setDensity();try{localSto
 side.querySelector('.sidefoot').append(density);setDensity();
 window.NAV.splice(window.NAV.findIndex(([key])=>key==='receivables')+1,0,['invoiceImport','archive','الاستيراد الذكي للفواتير','الحسابات']);
 window.NAV.splice(window.NAV.findIndex(([key])=>key==='projects')+1,0,['profit','trend','ربحية العقود والمشاريع','العمل']);
+window.NAV.splice(window.NAV.findIndex(([key])=>key==='profit')+1,0,['field','clients','الفريق الميداني','العمل']);
+const revealAdmin=window.revealOffice;
+window.revealOffice=user=>user?.role==='worker'?location.replace('/worker/'):revealAdmin(user);
 installOfficeHome();
 const officeNavigate=window.navigate;
 window.navigate=async (page,selection={})=>{
+  if(page==='field'){
+    window.APP.current=page;
+    closeDrawer();
+    window.setTitle('الفريق الميداني','الحضور والمهام واعتماد الزيارات');
+    const host=document.querySelector('#page');
+    host.textContent='جارٍ تحميل الفريق…';
+    try{
+      const module=await import('./field-admin.js');
+      if(window.APP.current===page)module.renderField(host);
+    }catch{host.textContent='تعذّر فتح الفريق. حدّث الصفحة.';}
+    return;
+  }
   if(page==='profit'){
     window.APP.current=page;
     closeDrawer();

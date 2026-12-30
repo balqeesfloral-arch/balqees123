@@ -23,6 +23,8 @@ export default async function profit(req, res) {
       d = profitLedger(all, rowsFromValues, buildReceivableAllocation);
     if (action === 'read') return res.json(d);
     if (version !== d.version) return fail(409, 'تغيّرت البيانات. حدّث الصفحة قبل الحفظ.');
+    if(edit?.table==='visits'&&(d.state.visits[edit.id]?.externalId?.startsWith('field:')||String(edit.value?.externalId||'').startsWith('field:')))
+      return fail(409,'تتم مراجعة هذه الزيارة من إدارة الفريق الميداني.');
     let event;
     try {
       event = change(d, edit);

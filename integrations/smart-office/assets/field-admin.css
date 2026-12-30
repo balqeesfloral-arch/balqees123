@@ -1,0 +1,101 @@
+@media screen {
+  .staff #fieldView {
+    display: grid;
+    gap: 16px;
+  }
+  .staff .pf-hero {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    background-color: #0c3f34;
+  }
+  .staff .pf-hero strong {
+    font-size: 26px;
+  }
+  .staff .pf-head nav {
+    flex: 1;
+  }
+  .staff .pf-head nav button {
+    flex: auto;
+  }
+  .staff .pf-head nav button:first-child {
+    grid-column: auto;
+  }
+  .staff code {
+    display: block;
+    background: #eff5ec;
+    padding: 20px;
+    color: #143f32;
+    font-size: 19px;
+    text-align: center;
+    user-select: all;
+  }
+  .staff .pf-bar a {
+    color: #72511c;
+    font-weight: 600;
+    padding: 10px;
+    text-underline-offset: 5px;
+  }
+  .staff textarea {
+    font: inherit;
+    width: 100%;
+    min-height: 95px;
+    border: 1px solid #d7e1da;
+    border-radius: 12px;
+    padding: 8px;
+  }
+  .staff .pf-check {
+    min-height: 44px;
+  }
+  .staff .wf-pics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-block: 12px;
+  }
+  .staff figure {
+    margin: 0;
+  }
+  .staff figure img {
+    width: 100%;
+    display: block;
+    border-radius: 10px;
+  }
+  .staff .pf-hero > div strong {
+    display: block;
+    font-size: 22px;
+  }
+  .staff .pf-list article > div:first-child {
+    flex: 2;
+  }
+  .staff [data-act='refresh'] {
+    display: inline-flex;
+    visibility: visible;
+    position: static;
+  }
+  @container (max-width:700px) {
+    .staff .pf-hero {
+      grid-template-columns: 1fr 1fr;
+    }
+    .staff form.pf-filters {
+      display: grid;
+    }
+    .staff .pf-list article .pf-badge {
+      max-width: none;
+    }
+    .staff .pf-head nav button {
+      grid-column: auto;
+    }
+    .staff .pf-head nav {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+}
+.staff fieldset .pf-badge {
+  display: inline-block;
+  margin-block: 8px;
+  white-space: normal;
+  line-height: 1.6;
+}
+.staff fieldset p {
+  line-height: 1.8;
+}

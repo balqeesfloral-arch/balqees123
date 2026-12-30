@@ -50,7 +50,7 @@ export function sessionCookie(token) {
 export function clearSessionCookie() {
   return 'balqees_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
 }
-export async function verifyGoogleCredential(credential) {
+export async function verifyGoogleIdentity(credential) {
   const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
   const allowed = String(process.env.BALQEES_ALLOWED_EMAIL || '').trim().toLowerCase();
   if (!clientId || !allowed) throw new Error('إعدادات تسجيل الدخول غير مكتملة.');
@@ -67,8 +67,13 @@ export async function verifyGoogleCredential(credential) {
   if (!issuerOk || !expOk || p.aud !== clientId || !verified) {
     throw new Error('رمز تسجيل الدخول غير صالح.');
   }
-  if (email !== allowed) {
+  return {email,sub:p.sub,name:p.name||'',picture:p.picture||''};
+}
+export async function verifyGoogleCredential(credential){
+  const user=await verifyGoogleIdentity(credential);
+  const allowed=String(process.env.BALQEES_ALLOWED_EMAIL||'').trim().toLowerCase();
+  if (user.email !== allowed) {
     throw new Error('هذا الحساب غير مصرح له بالدخول إلى مكتب بلقيس.');
   }
-  return { email, name: p.name || '', picture: p.picture || '' };
+  return user;
 }

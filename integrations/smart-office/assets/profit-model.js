@@ -330,7 +330,8 @@ export function compute(d) {
       v = state.visits[p.visit],
       client = t?.client || '',
       clientLabel = clients.get(client) || 'بدون عميل',
-      branchName = branch || t?.branch || 'بدون فرع';
+      hotel = v?.fieldSite?.hotel || clientLabel,
+      branchName = v?.fieldSite?.branch || branch || t?.branch || 'بدون فرع';
     return {
       date,
       month: date.slice(0, 7),
@@ -339,8 +340,8 @@ export function compute(d) {
       scopeLabel: t?.label,
       client,
       clientLabel,
-      branch: JSON.stringify([client, branchName]),
-      branchLabel: clientLabel === branchName ? clientLabel : clientLabel + ' · ' + branchName,
+      branch: JSON.stringify(hotel === clientLabel ? [client, branchName] : [client, branchName, hotel]),
+      branchLabel: hotel === branchName ? hotel : hotel + ' · ' + branchName,
       project: t?.project || '',
       projectLabel: projects.get(t?.project),
       service: p.service,
