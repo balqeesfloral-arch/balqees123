@@ -1,0 +1,40 @@
+.floral-transition,
+.floral-previous,
+.floral-previous > div {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  contain: strict;
+}
+.floral-transition {
+  position: fixed;
+  z-index: 47;
+  isolation: isolate;
+  user-select: none;
+}
+.floral-transition,
+.floral-transition * {
+  pointer-events: none !important;
+}
+.floral-previous * {
+  animation: none !important;
+  transition: none !important;
+}
+.floral-transition > canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.site-no-motion .floral-transition,
+html.balqees-reduce-motion .floral-transition {
+  display: none;
+}
+@media print, (prefers-reduced-motion: reduce) {
+  .floral-transition {
+    display: none;
+  }
+}

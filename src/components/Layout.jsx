@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Home, Store, ShoppingBag, Images, Info, UserRound, Globe2, MapPin } from 'lucide-react';
+import FloralTransition from './floral/FloralTransition';
 import BrandMark from './BrandMark';
 import SeasonMessageWidget from './SeasonMessageWidget';
 import SupportWidget from './SupportWidget';
@@ -73,7 +74,7 @@ export default function Layout({ lang, setLang, children, customerPreferences })
           </div>
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} className="page-content">{children}</main>
+      <FloralTransition pathname={location.pathname} disabled={siteUi.motion === false || reduceMotion}>{children}</FloralTransition>
       {siteUi.showSeasonMessage !== false && !quietMode && <SeasonMessageWidget lang={lang}/>} 
       <SupportWidget lang={lang}/>
       <nav className={`bottom-nav ${siteUi.showBottomLabels === false ? 'labels-hidden' : ''}`} aria-label={ar ? 'التنقل الرئيسي' : 'Main navigation'}>
