@@ -21,9 +21,10 @@ const AdminGate = lazy(() => import('./admin/AdminGate'));
 const ClientPortalGate = lazy(() => import('./client/ClientPortalGate'));
 const RequestQuote = lazy(() => import('./pages/RequestQuote'));
 
-function ScrollTop() {
-  const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo({ top: 0, left: 0, behavior: 'auto' }); }, [pathname]);
+function ScrollTop({ page }) {
+  const current = useLocation();
+  const pathname = (page || current).pathname;
+  useEffect(() => { window.scrollTo({ top: 0, left: 0, behavior: document.querySelector('.flower-band') ? 'instant' : 'auto' }); }, [pathname]);
   return null;
 }
 
@@ -54,7 +55,7 @@ export default function App(){
     return <><ScrollTop/><PasswordReset lang={lang} setLang={setLang}/></>;
   }
 
-  return <Layout lang={lang} setLang={setLang} customerPreferences={customerPreferences}><ScrollTop/><Routes>
+  return <Layout lang={lang} setLang={setLang} customerPreferences={customerPreferences}>{page => <><ScrollTop page={page}/><Routes location={page}>
     <Route path="/" element={<Home lang={lang}/>}/>
     <Route path="/services" element={<Services lang={lang}/>}/>
     <Route path="/request-quote" element={<Suspense fallback={<div className="shell">{lang==='ar'?'تحميل الطلب…':'Loading request…'}</div>}><RequestQuote lang={lang} key={location.search}/></Suspense>}/>
@@ -69,5 +70,5 @@ export default function App(){
     <Route path="/organization-invite/:token" element={<OrganizationInviteAccept lang={lang}/>}/>
     <Route path="/certification" element={<Certification lang={lang}/>}/>
     <Route path="*" element={<Home lang={lang}/>}/>
-  </Routes></Layout>;
+  </Routes></>}</Layout>;
 }
