@@ -3,6 +3,7 @@ import {
   categories,
   groups,
   compute,
+  monthlyMaintenance,
   change,
   summarize,
   defaultScope,
@@ -20,6 +21,7 @@ const e = (v) => window.esc(v),
   values = Object.values;
 const tabs = {
   report: 'نظرة عامة',
+  pool: 'ربحية الصيانة الشهرية',
   links: 'توزيع الفواتير',
   visits: 'الزيارات والتوريدات',
   rates: 'تكلفة العمالة',
@@ -145,7 +147,8 @@ export async function renderProfit(selection = {}) {
     status = '',
     mode = 'actual',
     group = selection.project ? 'project' : 'scope',
-    range = selection.project || selection.scope ? 'all' : 'month';
+    range = selection.project || selection.scope ? 'all' : 'month',
+    poolMonth = today().slice(0, 7);
   const filters = { ...selection };
   function dates(k) {
     const [from, to] = period(k, today());
@@ -184,11 +187,12 @@ export async function renderProfit(selection = {}) {
         '',
       )}</nav>${button('reload', window.ico('refresh') + ' تحديث')}</header><section class="pf-body"></section>`;
     if (tab === 'report') report();
+    else if (tab === 'pool') poolReport();
     else {
       const add = tab === 'rates' ? 'إضافة عامل للشهر' : tab === 'visits' ? 'جدولة زيارة أو توريد' : '';
       $('.pf-body').innerHTML =
         `<div class="pf-bar"><h2>${tabs[tab]}</h2>${add ? button('edit', '+ ' + add, '', 'pf-main') : ''}</div>
- <p class="pf-help">${{ profiles: 'حدّد خدمة كل عقد أو مشروع وتكلفة الزيارة المخططة. لا تتغير بنود العقود الموقّعة.', visits: 'الوقت بالدقائق. تُحسب الساعات الفعلية بعد اعتماد الزيارة، وتأتي إيراداتها ومشترياتها من توزيع الفواتير.', rates: 'تكلفة الساعة تساوي الراتب مع الأعباء الشهرية مقسومًا على الساعات المعتمدة. اربط مصروف الراتب من توزيع الفواتير لتفادي تكراره.', links: 'وزّع الإجمالي شامل الضريبة. يخصم المكتب الضريبة القابلة للاسترداد فقط ويترك المستند الأصلي كما هو.' }[tab]}</p>
+ <p class="pf-help">${{ profiles: 'حدّد خدمة كل عقد أو مشروع وتكلفة الزيارة المخططة. لا تتغير بنود العقود الموقّعة.', visits: 'الوقت بالدقائق. تُحسب الساعات الفعلية بعد اعتماد الزيارة، وتأتي إيراداتها ومشترياتها من توزيع الفواتير.', rates: 'اختر الراتب المشترك للصيانة دون ساعات أو التوزيع التفصيلي بالساعات. اربط مصروف الراتب من توزيع الفواتير لتفادي تكراره.', links: 'وزّع الإجمالي شامل الضريبة. يخصم المكتب الضريبة القابلة للاسترداد فقط ويترك المستند الأصلي كما هو.' }[tab]}</p>
  <div class="pf-bar">${input('search', 'بحث', q, 'search')}${tab === 'links' ? select('status', 'عرض', { '': 'كل المستندات', issues: 'تحتاج مراجعة', saved: 'تم التوزيع', ...types }, status) : ''}</div><div class="pf-list"></div>`;
       $('[name=search]').oninput = (ev) => {
         q = ev.target.value;
@@ -201,6 +205,22 @@ export async function renderProfit(selection = {}) {
         };
       list();
     }
+  }
+  function poolReport() {
+    const r = monthlyMaintenance(d, poolMonth, result), a = r.actual;
+    const hasData = r.selectedContracts > 0;
+    $('.pf-body').innerHTML = `<div class="pf-bar"><h2>ربحية الصيانة الشهرية</h2>${input('poolMonth', 'الشهر', poolMonth, 'month')}</div>
+    <p class="pf-help">يجمع صافي فواتير عقود الصيانة المشتركة دون الضريبة ويطرح رواتب الفريق المشتركة والمصاريف المرتبطة بها مرة واحدة. الجدولة والحضور اختياريان لهذا التقرير.</p>
+    <div class="pf-hero"><section><small>الربح بعد الرواتب والمصاريف · ر.س</small><strong dir="ltr">${hasData ? money(a.profit) : '—'}</strong><span>هامش الربح <bdi>${ratio(a.margin)}</bdi></span></section>
+    ${span('صافي الفواتير المؤكدة', money(a.sales)) + span('رواتب الفريق المشتركة', money(r.sharedWages)) + span('المصاريف المباشرة', money(a.direct))}</div>
+    <div class="pf-costs">${span('قيمة العقود الشهرية النشطة (تقديرية)', money(r.expected)) + span('الربح بعد الرواتب فقط (تقديري)', r.active.length ? money(r.expected - r.sharedWages) : '—') + span('عمالة أخرى موزعة بالساعات', money(a.labor - r.sharedWages)) + span('المحصّل شامل الضريبة', money(a.cash))}</div>
+    ${(!r.rates.length || r.pending || r.directPending || r.payrollReview || !hasData) ? `<div class="pf-warning">النتيجة أولية: ${!hasData ? 'حدّد عقود الصيانة المشتركة. ' : ''}${!r.rates.length ? 'لم تسجل رواتب مشتركة لهذا الشهر. ' : ''}${r.pending ? 'فواتير عملاء الصيانة غير المؤكدة: ' + r.pending + '. ' : ''}${r.directPending ? 'مصاريف ومشتريات غير مراجعة في المكتب: ' + r.directPending + '. ' : ''}${r.payrollReview ? 'مصروفات رواتب تحتاج مراجعة لتفادي التكرار: ' + r.payrollReview + '. ' : ''}${button('tab', 'راجع توزيع الفواتير', 'links')}</div>` : ''}
+    <div class="pf-bar"><h3>عقود الصيانة المشتركة · ${r.active.length}</h3>${button('tab', 'تحديد العقود', 'profiles')}</div>
+    <div class="pf-list">${r.active.map(t => `<article><div><strong>${e(t.label)}</strong><small>${e(t.cycle)}</small></div>${span('صافي الدورة', t.revenue == null ? '—' : money(t.revenue))}</article>`).join('') || empty('اختر الصيانة المشتركة من إعداد الخدمات للعقود التي يخدمها الفريق المتنقل.')}</div>
+    <div class="pf-bar"><h3>رواتب الفريق · ${r.rates.length}</h3>${button('poolRate', '+ تسجيل راتب مشترك', '', 'pf-main')}</div>
+    <div class="pf-list">${r.rates.map(x => `<article><strong>${e(x.name)}</strong>${span('راتب وأعباء الشهر', money(x.salary + x.extras))}${button('poolRate', 'تعديل', x.id)}</article>`).join('') || empty('سجّل رواتب الفريق المتنقل دون إدخال الساعات.')}</div>
+    <p class="pf-help">العقود المستقلة مثل الفني المخصص لعقد واحد لا تدخل هنا. تُحتسب الفواتير الموزعة المؤكدة فقط، ولا تتحول قيمة العقد التقديرية إلى مستحق تلقائي.</p>`;
+    $('[name=poolMonth]').onchange = ev => { if (ev.target.value) { poolMonth = ev.target.value; poolReport(); } };
   }
   function report() {
     const estimates = mode === 'planned';
@@ -287,7 +307,7 @@ export async function renderProfit(selection = {}) {
  ${alert}
  ${breakdown.length ? '<details class="pf-breakdown"><summary>تفاصيل التكاليف المباشرة · ' + money(sum.direct) + ' ر.س</summary><div class="pf-costs">' + breakdown.map(([k, v]) => span(k, money(v))).join('') + '</div></details>' : ''}
  <div class="pf-costs">${span('تكلفة العمالة', money(sum.labor)) + span('ساعات الفريق', (sum.minutes / 60).toFixed(2)) + span('منها وقت التنقل · ر.س', money(sum.travel)) + span('منها وقت مشترك · ر.س', money(sum.shared)) + span('مصاريف النقل', money(sum.transport)) + span('استبدال الضمان', money(sum.replacement))}</div>
- <p class="pf-help">${planned ? 'حسب التوريدات والزيارات المجدولة فقط. لا تُسجّل الخطة قيدًا ماليًا.' : 'تُحسب المبيعات والتكاليف بتاريخ المستند، والتحصيل بتاريخ الدفعة الموزعة على الفواتير. وقت التنقل والمشترك داخل تكلفة العمالة.'}</p>
+ <p class="pf-help">${planned ? 'حسب التوريدات والزيارات المجدولة والرواتب الشهرية المشتركة المسجلة. لا تُسجّل الخطة قيدًا ماليًا.' : 'تُحسب المبيعات والتكاليف بتاريخ المستند، والتحصيل بتاريخ الدفعة الموزعة على الفواتير. وقت التنقل والمشترك داخل تكلفة العمالة. الرواتب المشتركة تُحمّل في أول يوم من الشهر على مستوى الخدمة فقط، لا على عقد منفرد.'}</p>
  <div class="pf-bar"><h2>مقارنة حسب ${groups[group]}</h2><small>بالريال السعودي</small></div>
  <div class="pf-rank">${best ? badge('الأعلى ربحًا · ' + best.label) : ''}${losses.length ? badge('خسارة · ' + losses.length + ' · ' + losses.at(-1).label, 'pf-loss') : ''}</div>
  <div class="pf-list">${rows
@@ -306,7 +326,7 @@ export async function renderProfit(selection = {}) {
       rows = result.scopes.map((t) => [
         t.id,
         t.label + ' ' + t.branch + ' ' + services[t.service],
-        `<div><strong>${e(t.label)}</strong><small>${e([t.branch, t.frequency, t.start, t.end].filter(Boolean).join(' · '))}</small></div>${badge(services[t.service])}${span('الدورة', t.cycle)}${span('مدة الزيارة', t.minutes ? t.minutes + ' د' : '—')}${span('صافي الدورة', t.revenue == null ? '—' : money(t.revenue))}`,
+        `<div><strong>${e(t.label)}</strong><small>${e([t.branch, t.frequency, t.start, t.end].filter(Boolean).join(' · '))}</small></div>${badge(services[t.service])}${t.pool ? badge('صيانة مشتركة') : ''}${span('الدورة', t.cycle)}${span('مدة الزيارة', t.minutes ? t.minutes + ' د' : '—')}${span('صافي الدورة', t.revenue == null ? '—' : money(t.revenue))}`,
       ]);
     if (tab === 'rates')
       rows = values(d.state.rates)
@@ -316,7 +336,7 @@ export async function renderProfit(selection = {}) {
           return [
             r.id,
             r.name + ' ' + r.month,
-            `<div><strong>${e(r.name)}</strong><small>${r.month}</small></div>${span('إجمالي الشهر', money(r.salary + r.extras))}${span('تكلفة الساعة', money(((r.salary + r.extras) * 60) / r.capacity))}${span('ساعات فعلية / معتمدة', (used.actual / 60).toFixed(2) + ' / ' + r.capacity / 60)}${span('تكلفة غير موزعة', money(r.salary + r.extras - Math.round(((r.salary + r.extras) * used.actual) / r.capacity)))}`,
+            `<div><strong>${e(r.name)}</strong><small>${r.month}</small></div>${span('إجمالي الشهر', money(r.salary + r.extras))}${r.pool ? badge('راتب صيانة مشترك · يخصم مرة واحدة') + span('ساعات فعلية (اختيارية)', (used.actual / 60).toFixed(2)) : span('تكلفة الساعة', money(((r.salary + r.extras) * 60) / r.capacity)) + span('ساعات فعلية / معتمدة', (used.actual / 60).toFixed(2) + ' / ' + r.capacity / 60) + span('تكلفة غير موزعة', money(r.salary + r.extras - Math.round(((r.salary + r.extras) * used.actual) / r.capacity)))}`,
           ];
         });
     if (tab === 'visits')
@@ -370,8 +390,8 @@ export async function renderProfit(selection = {}) {
         )
         .join('') || empty('لا توجد سجلات مطابقة.');
   }
-  function editor(key) {
-    const table = tab,
+  function editor(key, fromPool = false) {
+    const table = fromPool ? 'rates' : tab,
       id = key || crypto.randomUUID(),
       old = d.state[table][id];
     const dlg = document.createElement('dialog');
@@ -390,6 +410,7 @@ export async function renderProfit(selection = {}) {
       body.innerHTML = `<h3>${e(t.label)}</h3><p>${e(t.frequency || '')}${t.contractValue ? ' · قيمة العقد المسجلة ' + money(t.contractValue) : ''}</p><div class="pf-grid">
  ${select('service', 'الخدمة', services, t.service) + input('branch', 'الفرع أو الموقع', t.branch) + select('cycle', 'دورة قيمة البيع', Object.fromEntries(['أسبوعي', 'شهري', 'ربع سنوي', 'نصف سنوي', 'سنوي', 'دفعة واحدة', 'حسب الطلب'].map((k) => [k, k])), t.cycle) + cash('revenue', 'قيمة الدورة دون الضريبة', t.revenue) + num('units', 'عدد الزيارات أو التوريدات للدورة', t.units) + num('minutes', 'مدة العمل للزيارة بالدقائق', t.minutes)}</div>
  ${check('warranty', 'ضمان استبدال النباتات' + (t.fixedWarranty != null ? ' · من العقد' : ''), t.warranty)}
+ ${t.type === 'contract' ? check('pool', 'صيانة مشتركة (تضم إلى الربحية الشهرية للفريق المتنقل)', t.pool) : ''}
  <p class="pf-help">يقترح المكتب حصة كل زيارة من قيمة الدورة عند جدولتها. حدّث التقدير في الزيارات القديمة يدويًا. للعقود المخصصة اختر خدمات متعددة وحدّد الخدمة عند التوزيع.</p>`;
       f.elements.warranty.disabled = t.fixedWarranty != null;
       read = () => ({
@@ -400,24 +421,31 @@ export async function renderProfit(selection = {}) {
         minutes: number(f, 'minutes'),
         units: number(f, 'units'),
         warranty: tick(f, 'warranty'),
+        pool: !!f.elements.pool?.checked && val(f, 'service') === 'maintenance',
       });
     }
     if (table === 'rates') {
-      const r = old || {};
-      body.innerHTML = `<div class="pf-grid">${input('worker', 'اسم العامل أو رقمه الفريد', r.name) + input('month', 'شهر التكلفة', r.month || today().slice(0, 7), 'month') + cash('salary', 'الراتب الشهري', r.salary) + cash('extras', 'أعباء شهرية إضافية', r.extras || 0) + num('hours', 'الساعات المعتمدة للشهر', r.capacity ? r.capacity / 60 : '')}</div><p class="pf-preview"></p>
+      const r = old || { pool: fromPool, month: fromPool ? poolMonth : undefined };
+      body.innerHTML = `<div class="pf-grid">${input('worker', 'اسم العامل أو رقمه الفريد', r.name) + input('month', 'شهر التكلفة', r.month || today().slice(0, 7), 'month') + cash('salary', 'الراتب الشهري', r.salary) + cash('extras', 'أعباء شهرية إضافية', r.extras || 0) + num('hours', 'الساعات المعتمدة للشهر', r.capacity ? r.capacity / 60 : '')}</div>${check('pool', 'راتب فريق الصيانة المشترك (دون توزيع على الفنادق أو اشتراط الساعات)', r.pool)}<p class="pf-preview"></p>
  <p class="pf-help">يشمل وقت العمل المعتمد التنقل والوقت المشترك. الراتب غير الموزع يظهر منفصلًا. تعديل تكلفة الشهر يعيد حساب زياراته.</p>`;
       read = () => ({
         name: val(f, 'worker').trim(),
         month: val(f, 'month'),
         salary: cents(f, 'salary'),
         extras: cents(f, 'extras'),
-        capacity: Math.round(number(f, 'hours') * 60),
+        capacity: tick(f, 'pool') ? 0 : Math.round(number(f, 'hours') * 60),
+        pool: tick(f, 'pool'),
       });
       const preview = () => {
         let label = 'أدخل التكلفة والساعات لحساب سعر الساعة.';
+        f.elements.hours.disabled = tick(f, 'pool');
+        f.elements.hours.closest('label').hidden = tick(f, 'pool');
         try {
           const v = read();
-          if (v.capacity > 0)
+          f.elements.hours.disabled = v.pool;
+          f.elements.hours.closest('label').hidden = v.pool;
+          if (v.pool) label = 'خصم شهري واحد · ' + money(v.salary + v.extras) + ' ر.س';
+          else if (v.capacity > 0)
             label = 'تكلفة الساعة · ' + money(((v.salary + v.extras) * 60) / v.capacity) + ' ر.س';
         } catch {}
         body.querySelector('.pf-preview').textContent = label;
@@ -678,6 +706,7 @@ export async function renderProfit(selection = {}) {
       report();
     }
     if (pf === 'edit') editor(id);
+    if (pf === 'poolRate') editor(id, true);
     if (pf === 'print' && model) printStatement(model, {}, false);
     if (pf === 'excel' && model) {
       const url = URL.createObjectURL(workbook(model)),
