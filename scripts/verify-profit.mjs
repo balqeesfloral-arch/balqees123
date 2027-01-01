@@ -254,6 +254,25 @@ try {
   }
   await shot('print', 1280);
   await page.click('.bc-print [data-close]');
+  await tab('profiles');
+  await click('edit', 'c:a');
+  await field('pool').check();
+  await submit();
+  await tab('pool');
+  for (const name of ['عامل الصيانة 1', 'عامل الصيانة 2']) {
+    await click('poolRate', '');
+    assert.equal(await field('hours').isVisible(), false);
+    await field('worker').fill(name);
+    await field('salary').fill('1500');
+    await submit();
+  }
+  const pool = await page.locator('.pf-hero').innerText();
+  assert.match(pool, /3,000.00/);
+  assert.match(pool, /1,000.00/);
+  assert.match(pool, /-2,130.00/);
+  await shot('monthly-maintenance-mobile', 390);
+  await shot('monthly-maintenance-small', 320);
+  await shot('monthly-maintenance-desktop', 1440);
   assert.deepEqual(errors, []);
   console.log('PASS', engine, saved);
 } finally {

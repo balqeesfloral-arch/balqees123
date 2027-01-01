@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { change, compute, summarize, split } from '../assets/profit-model.js';
+import { change, compute, summarize, split, monthlyMaintenance } from '../assets/profit-model.js';
 import { profitLedger, projectFigures, tabs } from '../lib/profit-ledger.js';
 import { rowsFromValues, buildReceivableAllocation, getInitialData, listEntity } from '../lib/balqees-db.js';
 import { createSession } from '../lib/auth.js';
@@ -272,4 +272,41 @@ test('future worker portal identifiers are unique and a full month never exceeds
   assert.throws(() => save(d, 'visits', 'extra', { ...visit('b', 850), externalId: 'qa-1' }), /مسبقًا/);
   assert.equal(summarize(compute(d).actual, 'all')[0].labor, 320001);
   assert.throws(() => change(d, { table: 'rates', id: 'w', value: null }), /العامل/);
+});
+
+
+test('shared maintenance monthly profit deducts two wages once without visits or monthly hours', () => {
+  const d = data();
+  const profile = { service: 'maintenance', cycle: 'شهري', branch: 'الشمال', warranty: true,
+    minutes: 0, units: 26, revenue: 1000000, pool: true };
+  save(d, 'profiles', 'c:a', profile);
+  // One explicitly distributed invoice for 10,000 net; the second hotel is independent.
+  d.sources = [
+    { id: 'sale:shared', signature: 'a', kind: 'sale', client: 'a', project: 'pa', date: '2025-10-03',
+      gross: 1150000, tax: 150000, payments: [] },
+    { id: 'sale:dedicated', signature: 'b', kind: 'sale', client: 'b', project: 'pb', date: '2025-10-03',
+      gross: 460000, tax: 60000, payments: [] },
+    { id: 'sale:unconfirmed', signature: 'c', kind: 'sale', client: 'a', project: 'pa', date: '2025-10-04',
+      gross: 115000, tax: 15000, payments: [] },
+  ];
+  for (const [id, scope, gross, tax, signature] of [
+    ['sale:shared', 'c:a', 1150000, 150000, 'a'], ['sale:dedicated', 'c:b', 460000, 60000, 'b']
+  ]) save(d, 'links', id, { signature, tax, payroll: false, recover: false,
+    parts: [{ scope, service: 'maintenance', visit: '', gross, category: 'sale' }] });
+  for (const [id, name] of [['w', 'مد مد'], ['w2', 'عامل جديد']]) {
+    save(d, 'rates', id, { name, month: '2025-10', salary: 150000, extras: 0, capacity: 0, pool: true });
+  }
+  save(d, 'rates', 'dedicated', { name: 'جويل', month: '2025-10', salary: 150000, extras: 0, capacity: 12480 });
+  let m = monthlyMaintenance(d, '2025-10');
+  assert.deepEqual([m.actual.sales, m.actual.labor, m.actual.profit, m.pending, m.expected], [1000000, 300000, 700000, 1, 1000000]);
+  assert.equal(m.rates.length, 2);
+  assert.equal(m.active.length, 1);
+  assert.equal(monthlyMaintenance(d, '2025-11').actual.labor, 0);
+  // Visits can be approved without capacity for a shared wage; do not deduct their wage again.
+  save(d, 'visits', 'a', visit('a', 480));
+  m = monthlyMaintenance(d, '2025-10');
+  assert.equal(m.actual.profit, 700000);
+  assert.equal(compute(d).actual.filter(x => x.rate === 'w').reduce((n,x) => n + (x.labor || 0),0), 150000);
+  assert.throws(() => save(d, 'rates', 'duplicate', { name: 'مد مد', month: '2025-10', salary: 150000, extras: 0, capacity: 0, pool: true }), /راتب/);
+  assert.throws(() => save(d, 'rates', 'noHours', { name: 'عامل آخر', month: '2025-10', salary: 150000, extras: 0, capacity: 0 }), /ساعات/);
 });

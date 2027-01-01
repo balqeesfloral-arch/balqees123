@@ -116,7 +116,7 @@ function validateLabor(state) {
       intervals.set(key, list);
       const minutes = (used.get(a.rate) || 0) + sum;
       ensure(
-        minutes <= r.capacity,
+        (r.pool && !r.capacity) || minutes <= r.capacity,
         'تجاوزت ساعات العامل الساعات الشهرية المعتمدة. راجع الزيارات أو الطاقة المعتمدة.',
       );
       used.set(a.rate, minutes);
@@ -201,6 +201,9 @@ export function change(d, { table, id, value }) {
       const t = scopes.find((t) => t.id === id);
       ensure(t, 'اختر عقدًا أو مشروعًا.');
       row = selected(v, 'service branch cycle warranty minutes units revenue');
+      ensure(v.pool == null || typeof v.pool === 'boolean', 'راجع طريقة الصيانة المشتركة.');
+      row.pool = !!v.pool;
+      ensure(!row.pool || (v.service === 'maintenance' && t.type === 'contract'), 'الصيانة المشتركة مخصصة لعقود الصيانة.');
       ensure(
         Object.hasOwn(services, v.service) &&
           ['أسبوعي', 'شهري', 'ربع سنوي', 'نصف سنوي', 'سنوي', 'دفعة واحدة', 'حسب الطلب'].includes(v.cycle),
@@ -221,12 +224,14 @@ export function change(d, { table, id, value }) {
       );
     } else if (table === 'rates') {
       row = selected(v, 'name month salary extras capacity');
+      ensure(v.pool == null || typeof v.pool === 'boolean', 'راجع طريقة احتساب الراتب.');
+      row.pool = !!v.pool;
       text(v.name, 80);
       ensure(v.name.trim() && date(v.month + '-01'), 'اختر العامل والشهر.');
       num(v.salary);
       num(v.extras);
       num(v.capacity, 31 * 1440);
-      ensure(v.capacity > 0 && v.salary + v.extras > 0, 'أدخل تكاليف العامل وساعات الشهر.');
+      ensure((row.pool || v.capacity > 0) && v.salary + v.extras > 0, 'أدخل تكاليف العامل وساعات الشهر.');
     } else if (table === 'visits') {
       row = selected(v, 'scope date name service approved revenue budget transport replacement externalId');
       text(v.name);
@@ -421,7 +426,7 @@ export function compute(d) {
     for (const a of v.team) {
       const rate = state.rates[a.rate];
       if (!rate) continue;
-      const calc = (m) => Math.round(((rate.salary + rate.extras) * m) / rate.capacity);
+      const calc = (m) => rate.pool ? 0 : Math.round(((rate.salary + rate.extras) * m) / rate.capacity);
       const used = (usage[a.rate] ??= { actual: 0, planned: 0 });
       for (const mode of ['actual', 'planned']) {
         const real = mode === 'actual';
@@ -438,5 +443,47 @@ export function compute(d) {
       }
     }
   }
+  // Shared maintenance wages are recognized once per month, not per visit or hotel.
+  for (const rate of values(state.rates).filter((r) => r.pool)) {
+    const row = { ...entry({ scope: '', service: 'maintenance' }, rate.month + '-01'),
+      scopeLabel: 'رواتب فريق الصيانة المشتركة', rate: rate.id, poolPayroll: true,
+      labor: rate.salary + rate.extras };
+    actual.push(row);
+    planned.push(row);
+  }
   return { actual, planned, issues, usage, scopes };
+}
+
+// A service-level result that deliberately does not allocate wages to hotels.
+// Only explicitly distributed, valid documents count as confirmed actuals.
+export function monthlyMaintenance(d, month, result = compute(d)) {
+  ensure(date(month + '-01'), 'حدّد شهر التقرير.');
+  const end = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).toISOString().slice(0, 10);
+  const scopes = result.scopes.filter((t) => t.pool && t.type === 'contract' && t.service === 'maintenance');
+  const ids = new Set(scopes.map((t) => t.id)), clients = new Set(scopes.map((t) => t.client));
+  const rates = values(d.state.rates).filter((r) => r.pool && r.month === month);
+  const payrollSources = new Set(d.sources.filter((s) => s.salary).map((s) => s.id));
+  const payrollReview = new Set();
+  const selected = result.actual.filter((e) => {
+    if (e.month !== month) return false;
+    if (e.poolPayroll) return true;
+    if (!ids.has(e.scope) || e.service !== 'maintenance') return false;
+    if (e.rate) return !d.state.rates[e.rate]?.pool;
+    if (!e.source || !d.state.links[e.source] || result.issues.has(e.source)) return false;
+    // A salary expense may already be represented by a monthly wage. Don't deduct twice.
+    if (rates.length && payrollSources.has(e.source)) {
+      payrollReview.add(e.source);
+      return false;
+    }
+    return true;
+  });
+  const actual = summarize(selected, 'all')[0] || { sales: 0, direct: 0, labor: 0, cash: 0, cost: 0, profit: 0, margin: null };
+  const sharedWages = rates.reduce((sum, r) => sum + r.salary + r.extras, 0);
+  const active = scopes.filter((t) => t.active && (!t.start || t.start <= end) && (!t.end || t.end >= month + '-01'));
+  const expected = active.filter((t) => t.cycle === 'شهري' && t.revenue != null).reduce((a, t) => a + t.revenue, 0);
+  const pending = d.sources.filter((s) => s.date.slice(0, 7) === month && s.kind === 'sale' && clients.has(s.client) &&
+    (!d.state.links[s.id] || result.issues.has(s.id))).length;
+  const directPending = d.sources.filter((s) => s.date.slice(0, 7) === month && s.kind !== 'sale' &&
+    (!d.state.links[s.id] || result.issues.has(s.id))).length;
+  return { actual, rates, active, expected, pending, directPending, sharedWages, payrollReview: payrollReview.size, selectedContracts: scopes.length };
 }
